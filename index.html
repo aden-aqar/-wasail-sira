@@ -382,6 +382,336 @@
     }
   </style>
 </head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-title">
+        <h1>منظومة الوسائل والمصادر والمختبر - مكتب التربية صيرة</h1>
+        <p>الواجهة العامة للتحليلات والمقارنة • بوابة المدرسة للإدخال • لوحة تحكم الأدمن الكاملة (Firebase)</p>
+        <div id="dbStatusBadge" class="db-status-bar">⏳ جاري الاتصال بقاعدة بيانات Firebase...</div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-secondary" onclick="showPublicView()">الواجهة العامة</button>
+        <button type="button" class="btn-warn" onclick="openSchoolPortal()">بوابة المدرسة</button>
+        <button type="button" class="btn-primary" onclick="openAdminLogin()">دخول الأدمن</button>
+      </div>
+    </div>
+
+    <div id="publicSection">
+      <div class="box-card">
+        <h2 style="margin-top:0;color:#1e3a8a;font-size:18px;">لوحة المقارنة والتحليلات العامة (الوسائل - المصادر - المختبر)</h2>
+        <div class="two-col">
+          <div>
+            <label>المدرسة</label>
+            <select id="pubSchoolFilter" onchange="renderPublicDashboard()"></select>
+          </div>
+          <div>
+            <label>الشهر</label>
+            <select id="pubMonthFilter" onchange="renderPublicDashboard()">
+              <option value="ALL">كل الأشهر (سبتمبر - أبريل)</option>
+            </select>
+          </div>
+          <div>
+            <label>المادة الدراسية</label>
+            <select id="pubSubjectFilter" onchange="renderPublicDashboard()">
+              <option value="ALL">كل المواد</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية الفنية">التربية الفنية</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+            </select>
+          </div>
+          <div>
+            <label>الصف الدراسي</label>
+            <select id="pubGradeFilter" onchange="renderPublicDashboard()">
+              <option value="ALL">كل الصفوف</option>
+              <option value="الأول الأساسي">الأول الأساسي</option>
+              <option value="الثاني الأساسي">الثاني الأساسي</option>
+              <option value="الثالث الأساسي">الثالث الأساسي</option>
+              <option value="الرابع الأساسي">الرابع الأساسي</option>
+              <option value="الخامس الأساسي">الخامس الأساسي</option>
+              <option value="السادس الأساسي">السادس الأساسي</option>
+              <option value="السابع الأساسي">السابع الأساسي</option>
+              <option value="الثامن الأساسي">الثامن الأساسي</option>
+              <option value="التاسع الأساسي">التاسع الأساسي</option>
+              <option value="الأول الثانوي">الأول الثانوي</option>
+              <option value="الثاني الثانوي">الثاني الثانوي</option>
+              <option value="الثالث الثانوي">الثالث الثانوي</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="publicSummaryCards" class="summary-cards"></div>
+
+        <div class="header-actions" style="margin-bottom:12px;">
+          <button type="button" class="btn-word" onclick="exportComparativeWord()">تصدير تقرير المقارنة (Word .doc)</button>
+        </div>
+
+        <div id="publicComparisonTableWrap"></div>
+      </div>
+    </div>
+
+    <div id="adminLoginSection" class="modal-card hidden">
+      <h2 style="margin-top:0;color:#1e3a8a;text-align:center;">تسجيل دخول الأدمن</h2>
+      <label>كلمة مرور الأدمن</label>
+      <input type="password" id="adminPassInput" placeholder="أدخل كلمة المرور">
+      <div id="adminLoginError" class="error-msg hidden">كلمة مرور الأدمن غير صحيحة!</div>
+      <button type="button" class="btn-primary" onclick="verifyAdminLogin()">دخول</button>
+      <button type="button" class="btn-secondary" onclick="showPublicView()">رجوع للواجهة العامة</button>
+    </div>
+
+    <div id="schoolLoginSection" class="modal-card school-modal hidden">
+      <h2 style="margin-top:0;color:#b45309;text-align:center;">دخول بوابة المدرسة</h2>
+      <label>اختر المدرسة</label>
+      <select id="schoolLoginSelect"></select>
+      <label>كلمة سر المدرسة</label>
+      <input type="password" id="schoolPassInput" placeholder="أدخل كلمة سر المدرسة">
+      <div id="schoolLoginError" class="error-msg hidden">كلمة سر المدرسة غير صحيحة!</div>
+      <button type="button" class="btn-warn" onclick="verifySchoolLogin()">دخول إلى صفحة المدرسة</button>
+      <button type="button" class="btn-secondary" onclick="showPublicView()">رجوع للواجهة العامة</button>
+    </div>
+
+    <div id="schoolWorkspaceSection" class="hidden">
+      <div class="box-card" style="border-color:#b45309;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+          <h2 id="schoolWorkspaceTitle" style="margin:0;color:#b45309;font-size:18px;"></h2>
+          <button type="button" class="btn-danger" style="width:auto;margin-bottom:0;" onclick="logoutSchool()">خروج من المدرسة</button>
+        </div>
+
+        <div class="dept-tabs">
+          <button type="button" id="schoolTabBtn-wasail" class="dept-tab-btn active" onclick="switchSchoolDept('wasail')">الوسائل التعليمية</button>
+          <button type="button" id="schoolTabBtn-sources" class="dept-tab-btn" onclick="switchSchoolDept('sources')">مصادر التعلم</button>
+          <button type="button" id="schoolTabBtn-lab" class="dept-tab-btn" onclick="switchSchoolDept('lab')">المختبر المدرسي</button>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <label>اسم المعلم</label>
+            <input type="text" id="schoolTeacherName" placeholder="مثال: أ. سالم محمد">
+          </div>
+          <div>
+            <label>المادة الدراسية</label>
+            <select id="schoolTeacherSubject">
+              <option value="">-- اختر المادة --</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية الفنية">التربية الفنية</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+            </select>
+          </div>
+          <div>
+            <label>الصف الدراسي</label>
+            <select id="schoolTeacherGrade">
+              <option value="">-- اختر الصف --</option>
+              <option value="الأول الأساسي">الأول الأساسي</option>
+              <option value="الثاني الأساسي">الثاني الأساسي</option>
+              <option value="الثالث الأساسي">الثالث الأساسي</option>
+              <option value="الرابع الأساسي">الرابع الأساسي</option>
+              <option value="الخامس الأساسي">الخامس الأساسي</option>
+              <option value="السادس الأساسي">السادس الأساسي</option>
+              <option value="السابع الأساسي">السابع الأساسي</option>
+              <option value="الثامن الأساسي">الثامن الأساسي</option>
+              <option value="التاسع الأساسي">التاسع الأساسي</option>
+              <option value="الأول الثانوي">الأول الثانوي</option>
+              <option value="الثاني الثانوي">الثاني الثانوي</option>
+              <option value="الثالث الثانوي">الثالث الثانوي</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="icons-grid">
+          <div class="icon-card">
+            <div id="schoolCardTitle" class="icon-title">حصص التفعيل الشهرية (سبتمبر - أبريل)</div>
+            <div class="banner-info">
+              الحد الأدنى المطلوب لكل شهر: 4 حصص • المجموع المطلوب (8 أشهر): 32 حصة فأكثر
+            </div>
+            <div id="schoolMonthsContainer" class="months-list"></div>
+            <div id="schoolMonthsTotalBar" class="months-total-bar"></div>
+          </div>
+        </div>
+
+        <div id="schoolFormMsg"></div>
+        <button type="button" class="btn-primary" onclick="addTeacherFromSchool()">حفظ بيانات المعلم في السحابة</button>
+      </div>
+
+      <div class="box-card">
+        <h3 id="schoolRecordsTitle" style="margin-top:0;color:#1e3a8a;">سجلات المدرسة المدخلة</h3>
+        <div id="schoolRecordsTableWrap"></div>
+      </div>
+    </div>
+
+    <div id="adminDashboardSection" class="hidden">
+      <div class="box-card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+          <h2 style="margin:0;color:#1e3a8a;font-size:18px;">لوحة تحكم الأدمن - إدارة المدارس والمعلمين ومرات الاستخدام</h2>
+          <div class="header-actions">
+            <button type="button" class="btn-secondary" onclick="toggleQuickUsagePanel()">📊 أيقونة تسجيل مرات الاستخدام</button>
+            <button type="button" class="btn-secondary" onclick="syncFromFirebase(true)">تحديث من Firebase</button>
+            <button type="button" class="btn-danger" onclick="logoutAdmin()">خروج من الأدمن</button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <label>إضافة مدرسة جديدة إلى النظام</label>
+            <div class="add-row">
+              <input type="text" id="newSchoolNameInput" placeholder="اكتب اسم المدرسة الجديدة">
+              <button type="button" class="btn-secondary" onclick="addSchool()">إضافة مدرسة</button>
+            </div>
+            <div class="hint">يتم إنشاء كلمة سر تلقائية للمدرسة ويمكنك تعديلها من قسم كلمات السر بالأسفل.</div>
+          </div>
+
+          <div class="pass-change-box" style="margin-bottom:0;">
+            <label style="color:#92400e;">إدارة كلمات سر المدارس</label>
+            <select id="manageSchoolPassSelect" onchange="fillCurrentSchoolPass()"></select>
+            <div class="add-row">
+              <input type="text" id="manageSchoolPassInput" placeholder="كلمة سر المدرسة">
+              <button type="button" class="btn-warn" onclick="updateSchoolPassword()">حفظ كلمة السر</button>
+            </div>
+            <div id="schoolPassMsg"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="quickUsagePanel" class="usage-box hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;color:#0f766e;">📊 تسجيل مرات الاستخدام الشهري (وسائل / مصادر / مختبر)</h3>
+          <button type="button" class="btn-danger" style="width:auto;margin-bottom:0;padding:6px 12px;" onclick="toggleQuickUsagePanel()">إغلاق المربع</button>
+        </div>
+        <div class="two-col">
+          <div>
+            <label>اختر القسم</label>
+            <select id="usageDeptSelect" onchange="populateUsageTeachers()">
+              <option value="wasail">الوسائل التعليمية</option>
+              <option value="sources">مصادر التعلم</option>
+              <option value="lab">المختبر المدرسي</option>
+            </select>
+          </div>
+          <div>
+            <label>اختر المدرسة</label>
+            <select id="usageSchoolSelect" onchange="populateUsageTeachers()"></select>
+          </div>
+          <div>
+            <label>اختر المعلم</label>
+            <select id="usageTeacherSelect" onchange="loadUsageMonthValue()"></select>
+          </div>
+          <div>
+            <label>اختر الشهر</label>
+            <select id="usageMonthSelect" onchange="loadUsageMonthValue()">
+              <option value="sep">سبتمبر</option>
+              <option value="oct">أكتوبر</option>
+              <option value="nov">نوفمبر</option>
+              <option value="dec">ديسمبر</option>
+              <option value="jan">يناير</option>
+              <option value="feb">فبراير</option>
+              <option value="mar">مارس</option>
+              <option value="apr">أبريل</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <label>مربع إدخال مرات الاستخدام لهذا الشهر</label>
+            <input type="number" id="usageCountInput" min="0" step="1" placeholder="أدخل عدد مرات الاستخدام">
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="button" class="btn-secondary" style="margin-bottom:10px;" onclick="saveQuickUsageCount()">حفظ مرات الاستخدام في إطار المدرسة</button>
+          </div>
+        </div>
+        <div id="usageBoxMsg"></div>
+      </div>
+
+      <div class="box-card">
+        <div class="dept-tabs">
+          <button type="button" id="adminTabBtn-wasail" class="dept-tab-btn active" onclick="switchAdminDept('wasail')">كشف استخدام الوسائل</button>
+          <button type="button" id="adminTabBtn-sources" class="dept-tab-btn" onclick="switchAdminDept('sources')">كشف استخدام المصادر</button>
+          <button type="button" id="adminTabBtn-lab" class="dept-tab-btn" onclick="switchAdminDept('lab')">كشف استخدام المختبر</button>
+        </div>
+
+        <h3 id="adminFormHeading" style="margin-top:0;color:#1e3a8a;">إضافة معلم جديد في كشف استخدام الوسائل</h3>
+        <div class="two-col">
+          <div>
+            <label>المدرسة</label>
+            <select id="adminTeacherSchool"></select>
+          </div>
+          <div>
+            <label>اسم المعلم</label>
+            <input type="text" id="adminTeacherName" placeholder="اكتب اسم المعلم لإضافته مع مدرسته">
+          </div>
+          <div>
+            <label>المادة الدراسية</label>
+            <select id="adminTeacherSubject">
+              <option value="">-- اختر المادة --</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية الفنية">التربية الفنية</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+            </select>
+          </div>
+          <div>
+            <label>الصف الدراسي</label>
+            <select id="adminTeacherGrade">
+              <option value="">-- اختر الصف --</option>
+              <option value="الأول الأساسي">الأول الأساسي</option>
+              <option value="الثاني الأساسي">الثاني الأساسي</option>
+              <option value="الثالث الأساسي">الثالث الأساسي</option>
+              <option value="الرابع الأساسي">الرابع الأساسي</option>
+              <option value="الخامس الأساسي">الخامس الأساسي</option>
+              <option value="السادس الأساسي">السادس الأساسي</option>
+              <option value="السابع الأساسي">السابع الأساسي</option>
+              <option value="الثامن الأساسي">الثامن الأساسي</option>
+              <option value="التاسع الأساسي">التاسع الأساسي</option>
+              <option value="الأول الثانوي">الأول الثانوي</option>
+              <option value="الثاني الثانوي">الثاني الثانوي</option>
+              <option value="الثالث الثانوي">الثالث الثانوي</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="icons-grid">
+          <div class="icon-card">
+            <div id="adminCardTitle" class="icon-title">حصص الاستخدام الشهرية (سبتمبر - أبريل)</div>
+            <div class="banner-info">
+              الأشهر المعتمدة: سبتمبر • أكتوبر • نوفمبر • ديسمبر • يناير • فبراير • مارس • أبريل (الحد المطلوب للـ 8 أشهر: 32 حصة فأكثر)
+            </div>
+            <div id="adminMonthsContainer" class="months-list"></div>
+            <div id="adminMonthsTotalBar" class="months-total-bar"></div>
+          </div>
+        </div>
+
+        <div id="adminFormMsg"></div>
+        <div class="header-actions" style="margin-bottom:14px;">
+          <button type="button" id="adminSubmitBtn" class="btn-primary" onclick="saveTeacherFromAdmin()">إضافة المعلم وحفظه في الكشف وFirebase</button>
+          <button type="button" id="adminCancelEditBtn" class="btn-warn hidden" onclick="cancelAdminEdit()">إلغاء وضع التعديل</button>
+        </div>
+
+        <div class="header-actions" style="margin-bottom:12px;">
+          <button type="button" class="btn-word" onclick="exportDepartmentWord()">تصدير تقرير الكشف الحالي (Word .doc)</button>
+        </div>
+
+        <div id="adminRecordsTableWrap"></div>
+      </div>
+    </div>
+  </div>
   <script>
     const FIREBASE_DB_URL = "https://wasail-sira-2026-default-rtdb.firebaseio.com";
     const ADMIN_PASS = "20252026";
