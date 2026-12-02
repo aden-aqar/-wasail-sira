@@ -16,7 +16,7 @@
       color: #1f2937;
     }
     .container {
-      max-width: 1260px;
+      max-width: 1280px;
       margin: 0 auto;
     }
     .header {
@@ -43,7 +43,7 @@
     .db-status-bar {
       display: inline-block;
       margin-top: 7px;
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: bold;
@@ -70,6 +70,28 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.03);
       overflow-x: auto;
     }
+    .school-frame-card {
+      background: #ffffff;
+      border: 2px solid #1e3a8a;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+    .school-frame-header {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: bold;
+    }
     .modal-card {
       max-width: 520px;
       margin: 24px auto;
@@ -82,6 +104,13 @@
     .modal-card.school-modal {
       border-color: #b45309;
       background: #fffbeb;
+    }
+    .usage-box {
+      background: #f0fdfa;
+      border: 2px solid #0f766e;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 16px;
     }
     label {
       display: block;
@@ -353,296 +382,11 @@
     }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div class="header">
-      <div class="header-title">
-        <h1>منظومة الوسائل والمصادر والمختبر - مكتب التربية صيرة</h1>
-        <p>الواجهة العامة للتحليلات والمقارنة • بوابة المدرسة للإدخال • لوحة تحكم الأدمن الكاملة (Firebase)</p>
-        <div id="dbStatusBadge" class="db-status-bar">⏳ جاري الاتصال بقاعدة بيانات Firebase...</div>
-      </div>
-      <div class="header-actions">
-        <button type="button" class="btn-secondary" onclick="showPublicView()">الواجهة العامة</button>
-        <button type="button" class="btn-warn" onclick="openSchoolPortal()">بوابة المدرسة</button>
-        <button type="button" class="btn-primary" onclick="openAdminLogin()">دخول الأدمن</button>
-      </div>
-    </div>
-
-    <!-- ================= الواجهة العامة للتحليلات والمقارنة ================= -->
-    <div id="publicSection">
-      <div class="box-card">
-        <h2 style="margin-top:0;color:#1e3a8a;font-size:18px;">لوحة المقارنة والتحليلات العامة (الوسائل - المصادر - المختبر)</h2>
-        <div class="two-col">
-          <div>
-            <label>المدرسة</label>
-            <select id="pubSchoolFilter" onchange="renderPublicDashboard()"></select>
-          </div>
-          <div>
-            <label>الشهر</label>
-            <select id="pubMonthFilter" onchange="renderPublicDashboard()">
-              <option value="ALL">كل الأشهر (سبتمبر - مايو)</option>
-            </select>
-          </div>
-          <div>
-            <label>المادة الدراسية</label>
-            <select id="pubSubjectFilter" onchange="renderPublicDashboard()">
-              <option value="ALL">كل المواد</option>
-              <option value="القرآن الكريم">القرآن الكريم</option>
-              <option value="التربية الإسلامية">التربية الإسلامية</option>
-              <option value="اللغة العربية">اللغة العربية</option>
-              <option value="الرياضيات">الرياضيات</option>
-              <option value="العلوم">العلوم</option>
-              <option value="الاجتماعيات">الاجتماعيات</option>
-              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-              <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
-              <option value="التربية البدنية">التربية البدنية</option>
-            </select>
-          </div>
-          <div>
-            <label>الصف الدراسي</label>
-            <select id="pubGradeFilter" onchange="renderPublicDashboard()">
-              <option value="ALL">كل الصفوف</option>
-              <option value="الأول الأساسي">الأول الأساسي</option>
-              <option value="الثاني الأساسي">الثاني الأساسي</option>
-              <option value="الثالث الأساسي">الثالث الأساسي</option>
-              <option value="الرابع الأساسي">الرابع الأساسي</option>
-              <option value="الخامس الأساسي">الخامس الأساسي</option>
-              <option value="السادس الأساسي">السادس الأساسي</option>
-              <option value="السابع الأساسي">السابع الأساسي</option>
-              <option value="الثامن الأساسي">الثامن الأساسي</option>
-              <option value="التاسع الأساسي">التاسع الأساسي</option>
-              <option value="الأول الثانوي">الأول الثانوي</option>
-              <option value="الثاني الثانوي">الثاني الثانوي</option>
-              <option value="الثالث الثانوي">الثالث الثانوي</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="publicSummaryCards" class="summary-cards"></div>
-
-        <div class="header-actions" style="margin-bottom:12px;">
-          <button type="button" class="btn-word" onclick="exportComparativeWord()">تصدير تقرير المقارنة (Word .doc)</button>
-        </div>
-
-        <div id="publicComparisonTableWrap"></div>
-      </div>
-    </div>
-
-    <!-- ================= نافذة تسجيل دخول الأدمن ================= -->
-    <div id="adminLoginSection" class="modal-card hidden">
-      <h2 style="margin-top:0;color:#1e3a8a;text-align:center;">تسجيل دخول الأدمن</h2>
-      <label>كلمة مرور الأدمن</label>
-      <input type="password" id="adminPassInput" placeholder="أدخل كلمة المرور">
-      <div id="adminLoginError" class="error-msg hidden">كلمة مرور الأدمن غير صحيحة!</div>
-      <button type="button" class="btn-primary" onclick="verifyAdminLogin()">دخول</button>
-      <button type="button" class="btn-secondary" onclick="showPublicView()">رجوع للواجهة العامة</button>
-    </div>
-
-    <!-- ================= نافذة اختيار المدرسة وكلمة السر ================= -->
-    <div id="schoolLoginSection" class="modal-card school-modal hidden">
-      <h2 style="margin-top:0;color:#b45309;text-align:center;">دخول بوابة المدرسة</h2>
-      <label>اختر المدرسة</label>
-      <select id="schoolLoginSelect"></select>
-      <label>كلمة سر المدرسة</label>
-      <input type="password" id="schoolPassInput" placeholder="أدخل كلمة سر المدرسة">
-      <div id="schoolLoginError" class="error-msg hidden">كلمة سر المدرسة غير صحيحة!</div>
-      <button type="button" class="btn-warn" onclick="verifySchoolLogin()">دخول إلى صفحة المدرسة</button>
-      <button type="button" class="btn-secondary" onclick="showPublicView()">رجوع للواجهة العامة</button>
-    </div>
-
-    <!-- ================= صفحة المدرسة (إدخال بيانات المعلمين فقط) ================= -->
-    <div id="schoolWorkspaceSection" class="hidden">
-      <div class="box-card" style="border-color:#b45309;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
-          <h2 id="schoolWorkspaceTitle" style="margin:0;color:#b45309;font-size:18px;"></h2>
-          <button type="button" class="btn-danger" style="width:auto;margin-bottom:0;" onclick="logoutSchool()">خروج من المدرسة</button>
-        </div>
-
-        <div class="dept-tabs">
-          <button type="button" id="schoolTabBtn-wasail" class="dept-tab-btn active" onclick="switchSchoolDept('wasail')">الوسائل التعليمية</button>
-          <button type="button" id="schoolTabBtn-sources" class="dept-tab-btn" onclick="switchSchoolDept('sources')">مصادر التعلم</button>
-          <button type="button" id="schoolTabBtn-lab" class="dept-tab-btn" onclick="switchSchoolDept('lab')">المختبر المدرسي</button>
-        </div>
-
-        <div class="two-col">
-          <div>
-            <label>اسم المعلم</label>
-            <input type="text" id="schoolTeacherName" placeholder="مثال: أ. سالم محمد">
-          </div>
-          <div>
-            <label>المادة الدراسية</label>
-            <select id="schoolTeacherSubject">
-              <option value="">-- اختر المادة --</option>
-              <option value="القرآن الكريم">القرآن الكريم</option>
-              <option value="التربية الإسلامية">التربية الإسلامية</option>
-              <option value="اللغة العربية">اللغة العربية</option>
-              <option value="الرياضيات">الرياضيات</option>
-              <option value="العلوم">العلوم</option>
-              <option value="الاجتماعيات">الاجتماعيات</option>
-              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-              <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
-              <option value="التربية البدنية">التربية البدنية</option>
-            </select>
-          </div>
-          <div>
-            <label>الصف الدراسي</label>
-            <select id="schoolTeacherGrade">
-              <option value="">-- اختر الصف --</option>
-              <option value="الأول الأساسي">الأول الأساسي</option>
-              <option value="الثاني الأساسي">الثاني الأساسي</option>
-              <option value="الثالث الأساسي">الثالث الأساسي</option>
-              <option value="الرابع الأساسي">الرابع الأساسي</option>
-              <option value="الخامس الأساسي">الخامس الأساسي</option>
-              <option value="السادس الأساسي">السادس الأساسي</option>
-              <option value="السابع الأساسي">السابع الأساسي</option>
-              <option value="الثامن الأساسي">الثامن الأساسي</option>
-              <option value="التاسع الأساسي">التاسع الأساسي</option>
-              <option value="الأول الثانوي">الأول الثانوي</option>
-              <option value="الثاني الثانوي">الثاني الثانوي</option>
-              <option value="الثالث الثانوي">الثالث الثانوي</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="icons-grid">
-          <div class="icon-card">
-            <div id="schoolCardTitle" class="icon-title">حصص التفعيل الشهرية (سبتمبر - مايو)</div>
-            <div class="banner-info">
-              الحد الأدنى المطلوب لكل شهر: 4 حصص • المجموع المطلوب (9 أشهر): 36 حصة فأكثر
-            </div>
-            <div id="schoolMonthsContainer" class="months-list"></div>
-            <div id="schoolMonthsTotalBar" class="months-total-bar"></div>
-          </div>
-        </div>
-
-        <div id="schoolFormMsg"></div>
-        <button type="button" class="btn-primary" onclick="addTeacherFromSchool()">حفظ بيانات المعلم في السحابة</button>
-      </div>
-
-      <div class="box-card">
-        <h3 id="schoolRecordsTitle" style="margin-top:0;color:#1e3a8a;">سجلات المدرسة المدخلة</h3>
-        <div id="schoolRecordsTableWrap"></div>
-      </div>
-    </div>
-
-    <!-- ================= لوحة تحكم الأدمن الكاملة ================= -->
-    <div id="adminDashboardSection" class="hidden">
-      <div class="box-card">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
-          <h2 style="margin:0;color:#1e3a8a;font-size:18px;">لوحة تحكم الأدمن - إدارة المدارس والأقسام والسجلات</h2>
-          <div class="header-actions">
-            <button type="button" class="btn-secondary" onclick="syncFromFirebase(true)">تحديث من Firebase</button>
-            <button type="button" class="btn-danger" onclick="logoutAdmin()">خروج من الأدمن</button>
-          </div>
-        </div>
-
-        <div class="two-col">
-          <div>
-            <label>إضافة مدرسة جديدة إلى النظام</label>
-            <div class="add-row">
-              <input type="text" id="newSchoolNameInput" placeholder="اكتب اسم المدرسة الجديدة">
-              <button type="button" class="btn-secondary" onclick="addSchool()">إضافة مدرسة</button>
-            </div>
-            <div class="hint">يتم إنشاء كلمة سر تلقائية للمدرسة ويمكنك تعديلها من قسم كلمات السر بالأسفل.</div>
-          </div>
-
-          <div class="pass-change-box" style="margin-bottom:0;">
-            <label style="color:#92400e;">إدارة كلمات سر المدارس</label>
-            <select id="manageSchoolPassSelect" onchange="fillCurrentSchoolPass()"></select>
-            <div class="add-row">
-              <input type="text" id="manageSchoolPassInput" placeholder="كلمة سر المدرسة">
-              <button type="button" class="btn-warn" onclick="updateSchoolPassword()">حفظ كلمة السر</button>
-            </div>
-            <div id="schoolPassMsg"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="box-card">
-        <div class="dept-tabs">
-          <button type="button" id="adminTabBtn-wasail" class="dept-tab-btn active" onclick="switchAdminDept('wasail')">إدارة الوسائل التعليمية</button>
-          <button type="button" id="adminTabBtn-sources" class="dept-tab-btn" onclick="switchAdminDept('sources')">إدارة مصادر التعلم</button>
-          <button type="button" id="adminTabBtn-lab" class="dept-tab-btn" onclick="switchAdminDept('lab')">إدارة المختبر المدرسي</button>
-        </div>
-
-        <h3 id="adminFormHeading" style="margin-top:0;color:#1e3a8a;">إضافة سجل جديد في القسم</h3>
-        <div class="two-col">
-          <div>
-            <label>المدرسة</label>
-            <select id="adminTeacherSchool"></select>
-          </div>
-          <div>
-            <label>اسم المعلم</label>
-            <input type="text" id="adminTeacherName" placeholder="اسم المعلم">
-          </div>
-          <div>
-            <label>المادة الدراسية</label>
-            <select id="adminTeacherSubject">
-              <option value="">-- اختر المادة --</option>
-              <option value="القرآن الكريم">القرآن الكريم</option>
-              <option value="التربية الإسلامية">التربية الإسلامية</option>
-              <option value="اللغة العربية">اللغة العربية</option>
-              <option value="الرياضيات">الرياضيات</option>
-              <option value="العلوم">العلوم</option>
-              <option value="الاجتماعيات">الاجتماعيات</option>
-              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-              <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
-              <option value="التربية البدنية">التربية البدنية</option>
-            </select>
-          </div>
-          <div>
-            <label>الصف الدراسي</label>
-            <select id="adminTeacherGrade">
-              <option value="">-- اختر الصف --</option>
-              <option value="الأول الأساسي">الأول الأساسي</option>
-              <option value="الثاني الأساسي">الثاني الأساسي</option>
-              <option value="الثالث الأساسي">الثالث الأساسي</option>
-              <option value="الرابع الأساسي">الرابع الأساسي</option>
-              <option value="الخامس الأساسي">الخامس الأساسي</option>
-              <option value="السادس الأساسي">السادس الأساسي</option>
-              <option value="السابع الأساسي">السابع الأساسي</option>
-              <option value="الثامن الأساسي">الثامن الأساسي</option>
-              <option value="التاسع الأساسي">التاسع الأساسي</option>
-              <option value="الأول الثانوي">الأول الثانوي</option>
-              <option value="الثاني الثانوي">الثاني الثانوي</option>
-              <option value="الثالث الثانوي">الثالث الثانوي</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="icons-grid">
-          <div class="icon-card">
-            <div id="adminCardTitle" class="icon-title">حصص التفعيل الشهرية (سبتمبر - مايو)</div>
-            <div class="banner-info">
-              الحد الأدنى الشهري: 4 حصص • المجموع المطلوب (9 أشهر): 36 حصة فأكثر
-            </div>
-            <div id="adminMonthsContainer" class="months-list"></div>
-            <div id="adminMonthsTotalBar" class="months-total-bar"></div>
-          </div>
-        </div>
-
-        <div id="adminFormMsg"></div>
-        <div class="header-actions" style="margin-bottom:14px;">
-          <button type="button" id="adminSubmitBtn" class="btn-primary" onclick="saveTeacherFromAdmin()">إضافة السجل وحفظه في Firebase</button>
-          <button type="button" id="adminCancelEditBtn" class="btn-warn hidden" onclick="cancelAdminEdit()">إلغاء وضع التعديل</button>
-        </div>
-
-        <div class="header-actions" style="margin-bottom:12px;">
-          <button type="button" class="btn-word" onclick="exportDepartmentWord()">تصدير تقرير القسم الحالي (Word .doc)</button>
-        </div>
-
-        <div id="adminRecordsTableWrap"></div>
-      </div>
-    </div>
-  </div>
   <script>
     const FIREBASE_DB_URL = "https://wasail-sira-2026-default-rtdb.firebaseio.com";
     const ADMIN_PASS = "20252026";
     const MIN_MONTHLY_QUOTA = 4;
-    const MIN_YEARLY_QUOTA = 36;
+    const MIN_YEARLY_QUOTA = 32;
     const MONTHS = [
       { key: "sep", label: "سبتمبر" },
       { key: "oct", label: "أكتوبر" },
@@ -651,8 +395,7 @@
       { key: "jan", label: "يناير" },
       { key: "feb", label: "فبراير" },
       { key: "mar", label: "مارس" },
-      { key: "apr", label: "أبريل" },
-      { key: "may", label: "مايو" }
+      { key: "apr", label: "أبريل" }
     ];
 
     const DEPTS = {
@@ -780,10 +523,10 @@
         }
       } catch (err) {
         console.error("Firebase Read Error:", err);
-        setDbStatus("⚠️ تعذر الاتصال بـ Firebase - تحقق من الإنترنت أو إعدادات القاعدة", true);
+        setDbStatus("⚠️ تعذر الاتصال بـ Firebase - تحقق من القواعد (Rules) أو الشبكة", true);
         refreshAllViews();
         if (showAlert) {
-          alert("تعذر جلب البيانات من Firebase حاليًا. تأكد من الاتصال بالإنترنت ووضع test mode.");
+          alert("تعذر جلب البيانات من Firebase حاليًا. تأكد من جعل القواعد (.read: true, .write: true) وضغط Publish.");
         }
       }
     }
@@ -803,9 +546,9 @@
         return true;
       } catch (err) {
         console.error("Firebase Write Error:", err);
-        setDbStatus("⚠️ فشل الحفظ في Firebase - أعد المحاولة", true);
+        setDbStatus("⚠️ فشل الحفظ في Firebase - تأكد من قواعد Realtime Database", true);
         if (!silent) {
-          alert("حدث خطأ أثناء حفظ البيانات في Firebase. تأكد من الاتصال بالإنترنت.");
+          alert("فشل الحفظ في Firebase. تأكد من فتح قواعد القراءة والكتابة في Firebase Rules والضغط على Publish.");
         }
         return false;
       }
@@ -860,7 +603,7 @@
         : `<span class="badge-low">أقل من المطلوب (< ${MIN_YEARLY_QUOTA})</span>`;
 
       bar.innerHTML = `
-        <span>إجمالي حصص العام (سبتمبر - مايو): ${total} حصة</span>
+        <span>إجمالي حصص العام (سبتمبر - أبريل): ${total} حصة</span>
         ${statusText}
       `;
     }
@@ -898,6 +641,17 @@
         if ([...adminTeacherSchool.options].some(o => o.value === prev)) adminTeacherSchool.value = prev;
       }
 
+      const usageSchoolSelect = document.getElementById("usageSchoolSelect");
+      if (usageSchoolSelect) {
+        const prev = usageSchoolSelect.value;
+        usageSchoolSelect.innerHTML = names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+        if ([...usageSchoolSelect.options].some(o => o.value === prev)) {
+          usageSchoolSelect.value = prev;
+        } else if (names.length) {
+          usageSchoolSelect.value = names[0];
+        }
+      }
+
       const manageSchoolPassSelect = document.getElementById("manageSchoolPassSelect");
       if (manageSchoolPassSelect) {
         const prev = manageSchoolPassSelect.value;
@@ -909,6 +663,106 @@
         }
         fillCurrentSchoolPass();
       }
+
+      populateUsageTeachers();
+    }
+
+    function toggleQuickUsagePanel() {
+      const panel = document.getElementById("quickUsagePanel");
+      if (!panel) return;
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden")) {
+        const usageDept = document.getElementById("usageDeptSelect");
+        if (usageDept) usageDept.value = currentAdminDept;
+        populateSchoolDropdowns();
+        populateUsageTeachers();
+      }
+    }
+
+    function populateUsageTeachers() {
+      const deptKey = document.getElementById("usageDeptSelect")?.value || "wasail";
+      const schoolName = document.getElementById("usageSchoolSelect")?.value || "";
+      const teacherSel = document.getElementById("usageTeacherSelect");
+      const usageInput = document.getElementById("usageCountInput");
+      if (!teacherSel) return;
+
+      const matches = (db.records[deptKey] || []).filter(r => r.school === schoolName);
+      if (!matches.length) {
+        teacherSel.innerHTML = `<option value="">-- لا يوجد معلمون مسجلون في هذه المدرسة بهذا القسم --</option>`;
+        if (usageInput) usageInput.value = 0;
+        return;
+      }
+
+      const prevId = teacherSel.value;
+      teacherSel.innerHTML = matches
+        .map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.teacher)} (${escapeHtml(r.subject)} - ${escapeHtml(r.grade)})</option>`)
+        .join("");
+
+      if (matches.some(m => m.id === prevId)) {
+        teacherSel.value = prevId;
+      } else {
+        teacherSel.value = matches[0].id;
+      }
+
+      loadUsageMonthValue();
+    }
+
+    function loadUsageMonthValue() {
+      const deptKey = document.getElementById("usageDeptSelect")?.value || "wasail";
+      const recordId = document.getElementById("usageTeacherSelect")?.value || "";
+      const monthKey = document.getElementById("usageMonthSelect")?.value || "sep";
+      const usageInput = document.getElementById("usageCountInput");
+      if (!usageInput) return;
+
+      const rec = (db.records[deptKey] || []).find(r => r.id === recordId);
+      usageInput.value = rec ? Number(rec.months?.[monthKey] ?? 0) : 0;
+    }
+
+    async function saveQuickUsageCount() {
+      const deptKey = document.getElementById("usageDeptSelect")?.value || "wasail";
+      const recordId = document.getElementById("usageTeacherSelect")?.value || "";
+      const monthKey = document.getElementById("usageMonthSelect")?.value || "sep";
+      const rawVal = Number(document.getElementById("usageCountInput")?.value);
+      const msgEl = document.getElementById("usageBoxMsg");
+
+      if (!recordId) {
+        msgEl.innerHTML = `<div class="error-msg">يرجى اختيار المعلم أولاً (أو إضافة المعلم في مدرسته أولاً).</div>`;
+        return;
+      }
+
+      const countVal = Number.isFinite(rawVal) && rawVal >= 0 ? Math.floor(rawVal) : 0;
+      const list = db.records[deptKey] || [];
+      const idx = list.findIndex(r => r.id === recordId);
+      if (idx === -1) return;
+
+      const oldRec = normalizeRecord(list[idx]);
+      const updatedRec = normalizeRecord({
+        ...oldRec,
+        months: {
+          ...oldRec.months,
+          [monthKey]: countVal
+        }
+      });
+
+      list[idx] = updatedRec;
+      const saved = await saveToFirebase();
+      if (!saved) {
+        list[idx] = oldRec;
+        return;
+      }
+
+      const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
+      msgEl.innerHTML = `<div class="success-msg">تم حفظ (${countVal}) مرات استخدام لشهر (${monthLabel}) للمعلم (${escapeHtml(updatedRec.teacher)}) في إطار (${escapeHtml(updatedRec.school)}) بقسم (${DEPTS[deptKey].short}).</div>`;
+
+      if (currentAdminDept !== deptKey) {
+        currentAdminDept = deptKey;
+        ["wasail", "sources", "lab"].forEach(k => {
+          document.getElementById(`adminTabBtn-${k}`).classList.toggle("active", k === deptKey);
+        });
+      }
+      renderAdminRecordsTable();
+      renderPublicDashboard();
+      if (currentSchoolName) renderSchoolRecordsTable();
     }
 
     function populateMonthFilter() {
@@ -1001,7 +855,7 @@
         document.getElementById(`schoolTabBtn-${k}`).classList.toggle("active", k === deptKey);
       });
       document.getElementById("schoolCardTitle").textContent =
-        `حصص التفعيل الشهرية - ${DEPTS[deptKey].label} (سبتمبر - مايو)`;
+        `حصص التفعيل الشهرية - ${DEPTS[deptKey].label} (سبتمبر - أبريل)`;
       document.getElementById("schoolRecordsTitle").textContent =
         `سجلات (${DEPTS[deptKey].label}) المدخلة لمدرسة: ${currentSchoolName}`;
       document.getElementById("schoolFormMsg").innerHTML = "";
@@ -1154,7 +1008,7 @@
       });
       cancelAdminEdit();
       document.getElementById("adminCardTitle").textContent =
-        `حصص التفعيل الشهرية - ${DEPTS[deptKey].label} (سبتمبر - مايو)`;
+        `حصص الاستخدام الشهرية - ${DEPTS[deptKey].label} (سبتمبر - أبريل)`;
       renderAdminRecordsTable();
     }
 
@@ -1187,7 +1041,7 @@
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", rec.months);
 
       document.getElementById("adminFormHeading").textContent =
-        `تعديل سجل في قسم (${DEPTS[deptKey].label}) - المعلم: ${rec.teacher}`;
+        `تعديل سجل في (${DEPTS[deptKey].label}) - المعلم: ${rec.teacher}`;
       document.getElementById("adminSubmitBtn").textContent = "حفظ التعديلات في Firebase";
       document.getElementById("adminCancelEditBtn").classList.remove("hidden");
       document.getElementById("adminFormMsg").innerHTML =
@@ -1199,8 +1053,8 @@
     function cancelAdminEdit() {
       editingAdminRecordId = null;
       document.getElementById("adminFormHeading").textContent =
-        `إضافة سجل جديد في قسم (${DEPTS[currentAdminDept].label})`;
-      document.getElementById("adminSubmitBtn").textContent = "إضافة السجل وحفظه في Firebase";
+        `إضافة معلم جديد في ${DEPTS[currentAdminDept].label}`;
+      document.getElementById("adminSubmitBtn").textContent = "إضافة المعلم وحفظه في الكشف وFirebase";
       document.getElementById("adminCancelEditBtn").classList.add("hidden");
       document.getElementById("adminTeacherName").value = "";
       document.getElementById("adminTeacherSubject").value = "";
@@ -1212,14 +1066,14 @@
     async function saveTeacherFromAdmin() {
       const school = document.getElementById("adminTeacherSchool").value;
       const teacher = document.getElementById("adminTeacherName").value.trim();
-      const subject = document.getElementById("adminTeacherSubject").value;
-      const grade = document.getElementById("adminTeacherGrade").value;
+      const subject = document.getElementById("adminTeacherSubject").value || "العلوم";
+      const grade = document.getElementById("adminTeacherGrade").value || "السابع الأساسي";
       const months = readMonthsFromUI("admin");
       const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
       const msgEl = document.getElementById("adminFormMsg");
 
-      if (!school || !teacher || !subject || !grade) {
-        msgEl.innerHTML = `<div class="error-msg">يرجى تحديد المدرسة واسم المعلم والمادة والصف الدراسي.</div>`;
+      if (!school || !teacher) {
+        msgEl.innerHTML = `<div class="error-msg">يرجى اختيار المدرسة وكتابة اسم المعلم.</div>`;
         return;
       }
 
@@ -1273,9 +1127,10 @@
         document.getElementById("adminTeacherSubject").value = "";
         document.getElementById("adminTeacherGrade").value = "";
         renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
-        msgEl.innerHTML = `<div class="success-msg">تمت إضافة السجل وحفظه في Firebase بنجاح.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) مع مدرسة (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) للأشهر (سبتمبر - أبريل) وحفظه في Firebase.</div>`;
       }
 
+      populateUsageTeachers();
       renderAdminRecordsTable();
       renderPublicDashboard();
       if (currentSchoolName) renderSchoolRecordsTable();
@@ -1297,6 +1152,7 @@
       if (editingAdminRecordId === recordId) {
         cancelAdminEdit();
       }
+      populateUsageTeachers();
       renderAdminRecordsTable();
       renderPublicDashboard();
       if (currentSchoolName) renderSchoolRecordsTable();
@@ -1305,52 +1161,76 @@
     function renderAdminRecordsTable() {
       const wrap = document.getElementById("adminRecordsTableWrap");
       const list = db.records[currentAdminDept] || [];
+      const schoolNames = getSchoolNames();
 
-      if (!list.length) {
-        wrap.innerHTML = `<p style="color:#64748b;margin:0;">لا توجد سجلات في قسم (${DEPTS[currentAdminDept].label}) حالياً.</p>`;
+      const extraSchools = [...new Set(list.map(r => r.school).filter(s => s && !schoolNames.includes(s)))];
+      const orderedSchools = [...schoolNames, ...extraSchools];
+
+      if (!orderedSchools.length) {
+        wrap.innerHTML = `<p style="color:#64748b;margin:0;">لا توجد مدارس مسجلة حالياً.</p>`;
         return;
       }
 
-      let html = `
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>المدرسة</th>
-              <th>المعلم</th>
-              <th>المادة</th>
-              <th>الصف</th>
-              ${MONTHS.map(m => `<th>${m.label}</th>`).join("")}
-              <th>المجموع</th>
-              <th>التقدير</th>
-              <th>إجراءات الأدمن</th>
-            </tr>
-          </thead>
-          <tbody>
-      `;
+      let fullHtml = "";
 
-      list.forEach((r, idx) => {
-        const isOk = r.total >= MIN_YEARLY_QUOTA;
-        html += `
-          <tr>
-            <td>${idx + 1}</td>
-            <td>${escapeHtml(r.school)}</td>
-            <td>${escapeHtml(r.teacher)}</td>
-            <td>${escapeHtml(r.subject)}</td>
-            <td>${escapeHtml(r.grade)}</td>
-            ${MONTHS.map(m => `<td>${r.months[m.key]}</td>`).join("")}
-            <td class="total-cell">${r.total}</td>
-            <td>${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
-            <td style="white-space:nowrap;">
-              <button type="button" class="btn-warn" style="width:auto;margin:0 2px;padding:5px 9px;font-size:12px;" onclick="startEditAdminRecord('${currentAdminDept}', '${escapeHtml(r.id)}')">✏️ تعديل</button>
-              <button type="button" class="btn-danger" style="width:auto;margin:0 2px;padding:5px 9px;font-size:12px;" onclick="deleteAdminRecord('${currentAdminDept}', '${escapeHtml(r.id)}')">حذف</button>
-            </td>
-          </tr>
+      orderedSchools.forEach(schoolName => {
+        const schoolRecords = list.filter(r => r.school === schoolName);
+        const schoolTotalSessions = schoolRecords.reduce((sum, r) => sum + r.total, 0);
+
+        fullHtml += `
+          <div class="school-frame-card">
+            <div class="school-frame-header">
+              <span>🏫 إطار مدرسة: ${escapeHtml(schoolName)} (${DEPTS[currentAdminDept].label})</span>
+              <span>عدد المعلمين: ${schoolRecords.length} • إجمالي الحصص: ${schoolTotalSessions}</span>
+            </div>
         `;
+
+        if (!schoolRecords.length) {
+          fullHtml += `<p style="color:#64748b;margin:0;">لا يوجد معلمون مضافون في هذه المدرسة ضمن (${DEPTS[currentAdminDept].label}) حتى الآن.</p>`;
+        } else {
+          fullHtml += `
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>المعلم</th>
+                  <th>المادة</th>
+                  <th>الصف</th>
+                  ${MONTHS.map(m => `<th>${m.label}</th>`).join("")}
+                  <th>المجموع</th>
+                  <th>التقدير</th>
+                  <th>إجراءات الأدمن</th>
+                </tr>
+              </thead>
+              <tbody>
+          `;
+
+          schoolRecords.forEach((r, idx) => {
+            const isOk = r.total >= MIN_YEARLY_QUOTA;
+            fullHtml += `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>${escapeHtml(r.teacher)}</td>
+                <td>${escapeHtml(r.subject)}</td>
+                <td>${escapeHtml(r.grade)}</td>
+                ${MONTHS.map(m => `<td>${r.months[m.key]}</td>`).join("")}
+                <td class="total-cell">${r.total}</td>
+                <td>${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
+                <td style="white-space:nowrap;">
+                  <button type="button" class="btn-warn" style="width:auto;margin:0 2px;padding:5px 9px;font-size:12px;" onclick="startEditAdminRecord('${currentAdminDept}', '${escapeHtml(r.id)}')">✏️ تعديل</button>
+                  <button type="button" class="btn-danger" style="width:auto;margin:0 2px;padding:5px 9px;font-size:12px;" onclick="deleteAdminRecord('${currentAdminDept}', '${escapeHtml(r.id)}')">حذف</button>
+                </td>
+              </tr>
+            `;
+          });
+
+          fullHtml += `</tbody></table>`;
+        }
+
+        fullHtml += `</div>`;
       });
 
-      html += `</tbody></table>`;
-      wrap.innerHTML = html;
+      wrap.innerHTML = fullHtml;
     }
     function getFilteredDeptRecords(deptKey, filters) {
       const list = db.records[deptKey] || [];
@@ -1367,10 +1247,6 @@
         return record.total;
       }
       return Number(record.months?.[monthFilter] || 0);
-    }
-
-    function getQuotaThresholdByMonthFilter(monthFilter) {
-      return monthFilter === "ALL" ? MIN_YEARLY_QUOTA : MIN_MONTHLY_QUOTA;
     }
 
     function buildComparisonMetrics() {
@@ -1397,7 +1273,7 @@
         };
       });
 
-      const sortedDepts = [...deptStats ? Object.values(deptStats) : []]
+      const sortedDepts = Object.values(deptStats)
         .sort((a, b) => b.totalSessions - a.totalSessions);
 
       const schoolTotals = {};
@@ -1459,7 +1335,7 @@
       const tableWrap = document.getElementById("publicComparisonTableWrap");
 
       const monthLabel = filters.month === "ALL"
-        ? "كل الأشهر (سبتمبر - مايو)"
+        ? "كل الأشهر (سبتمبر - أبريل)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const topDept = sortedDepts[0];
@@ -1561,7 +1437,7 @@
     function exportComparativeWord() {
       const { filters, deptStats, schoolRows, highestSchool, lowestSchool } = buildComparisonMetrics();
       const monthLabel = filters.month === "ALL"
-        ? "كل الأشهر (سبتمبر - مايو)"
+        ? "كل الأشهر (سبتمبر - أبريل)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const rowsHtml = schoolRows.map((r, i) => `
@@ -1621,7 +1497,7 @@
       `).join("");
 
       const html = `
-        <h2>تقرير قسم (${escapeHtml(DEPTS[deptKey].label)}) - مكتب التربية صيرة</h2>
+        <h2>تقرير كشف (${escapeHtml(DEPTS[deptKey].label)}) - مكتب التربية صيرة</h2>
         <p>إجمالي السجلات: ${list.length}</p>
         <table>
           <thead>
