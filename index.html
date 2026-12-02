@@ -16,7 +16,7 @@
       color: #1f2937;
     }
     .container {
-      max-width: 1100px;
+      max-width: 1140px;
       margin: 0 auto;
     }
     .header {
@@ -38,7 +38,7 @@
     }
     .icons-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
@@ -80,36 +80,66 @@
       font-size: 14px;
       margin-bottom: 10px;
     }
-    .months-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+    .active-school-banner {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e3a8a;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 10px;
     }
-    .month-box {
+    /* كل شهر وأمامه مباشرة عدد مرات الاستخدام */
+    .months-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .month-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 7px;
-      padding: 6px;
-      text-align: center;
+      padding: 6px 10px;
     }
-    .month-box span {
-      display: block;
-      font-size: 12px;
+    .month-name {
+      font-size: 13px;
       font-weight: bold;
       color: #1e3a8a;
-      margin-bottom: 4px;
+      min-width: 75px;
     }
-    .month-box input {
+    .month-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .month-input-wrap span {
+      font-size: 12px;
+      color: #475569;
+      white-space: nowrap;
+    }
+    .month-input-wrap input {
+      width: 85px;
       margin-bottom: 0;
       text-align: center;
-      padding: 6px;
-    }
-    .btn-primary {
-      background: #1e3a8a;
-      color: #fff;
-      border: none;
+      padding: 5px 8px;
       font-weight: bold;
-      cursor: pointer;
+    }
+    .months-total-bar {
+      margin-top: 8px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      color: #0f766e;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
     }
     .btn-secondary {
       background: #0f766e;
@@ -119,8 +149,8 @@
       cursor: pointer;
     }
     .btn-light {
-      background: #e2e8f0;
-      color: #1e293b;
+      background: #1e3a8a;
+      color: #fff;
       border: none;
       font-weight: bold;
       cursor: pointer;
@@ -156,7 +186,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 820px;
+      min-width: 880px;
       font-size: 13px;
     }
     th, td {
@@ -191,7 +221,6 @@
       <p>متابعة استخدام الوسائل التعليمية للمعلمين والمدارس من سبتمبر إلى مايو</p>
     </div>
 
-    <!-- الأيقونات الثلاث الأساسية -->
     <div class="icons-grid">
       <!-- 1. أيقونة المدرسة -->
       <div class="icon-card">
@@ -199,44 +228,54 @@
           <span class="icon-badge">🏫</span>
           <span>أيقونة المدرسة (30+ مدرسة)</span>
         </div>
-        <label for="schoolSelect">اختر المدرسة:</label>
-        <select id="schoolSelect" onchange="syncSchoolForTeacher()"></select>
 
-        <label for="newSchoolInput">إضافة مدرسة جديدة إلى المخزون:</label>
+        <label for="newSchoolInput">تسجيل وحفظ اسم مدرسة جديدة:</label>
         <div class="add-row">
-          <input type="text" id="newSchoolInput" placeholder="اسم المدرسة الجديدة">
-          <button type="button" class="btn-light" onclick="addSchool()">إضافة</button>
+          <input type="text" id="newSchoolInput" placeholder="اكتب اسم المدرسة...">
+          <button type="button" class="btn-light" onclick="saveSchool()">حفظ المدرسة</button>
         </div>
         <div class="hint" id="schoolsCountText"></div>
+
+        <label for="schoolSelect" style="margin-top: 8px;">المدرسة المحددة حالياً:</label>
+        <select id="schoolSelect" onchange="onSchoolChanged()"></select>
       </div>
 
-      <!-- 2. أيقونة المعلم -->
+      <!-- 2. أيقونة المعلم تحت المدرسة المحددة -->
       <div class="icon-card">
         <div class="icon-title">
           <span class="icon-badge">👨‍🏫</span>
-          <span>أيقونة المعلم (تتسع لـ +1000 معلم)</span>
+          <span>أيقونة المعلم (+1000 معلم)</span>
         </div>
-        <label for="teacherSearch">بحث سريع في أسماء المعلمين:</label>
-        <input type="text" id="teacherSearch" placeholder="ابحث باسم المعلم..." oninput="filterTeacherSelect()">
+
+        <div class="active-school-banner" id="activeSchoolBanner">
+          المدرسة الحالية: -
+        </div>
+
+        <label for="newTeacherInput">إضافة معلم تحت المدرسة المحددة:</label>
+        <div class="add-row">
+          <input type="text" id="newTeacherInput" placeholder="اسم المعلم...">
+          <button type="button" class="btn-secondary" onclick="addTeacherUnderSchool()">إضافة معلم</button>
+        </div>
+
+        <label for="teacherSearch" style="margin-top: 8px;">بحث في المعلمين:</label>
+        <input type="text" id="teacherSearch" placeholder="ابحث باسم المعلم..." oninput="refreshTeacherDropdown()">
 
         <label for="teacherSelect">اختر المعلم:</label>
         <select id="teacherSelect" onchange="loadSelectedTeacherMonths()"></select>
-
-        <label for="newTeacherInput">إضافة معلم جديد إلى السجل:</label>
-        <div class="add-row">
-          <input type="text" id="newTeacherInput" placeholder="الاسم الثلاثي للمعلم">
-          <button type="button" class="btn-light" onclick="addTeacher()">إضافة</button>
-        </div>
         <div class="hint" id="teachersCountText"></div>
       </div>
 
-      <!-- 3. أيقونة الأشهر من سبتمبر إلى مايو -->
+      <!-- 3. أيقونة الأشهر: كل شهر وأمامه مباشرة عدد مرات الاستخدام -->
       <div class="icon-card">
         <div class="icon-title">
           <span class="icon-badge">📅</span>
           <span>أيقونة الأشهر (سبتمبر - مايو)</span>
         </div>
-        <div class="months-grid" id="monthsInputsContainer"></div>
+        <div class="months-list" id="monthsInputsContainer"></div>
+        <div class="months-total-bar">
+          <span>إجمالي الاستخدام (سبتمبر - مايو):</span>
+          <span id="liveMonthsTotal">0</span>
+        </div>
       </div>
     </div>
 
@@ -244,7 +283,7 @@
       حفظ وتحديث عدد مرات الاستخدام للمعلم المختار
     </button>
 
-    <!-- جدول عرض كل معلم وبجانبه عدد الاستخدام من سبتمبر إلى مايو -->
+    <!-- جدول عرض كل معلم ومدرسته وبجانبه عدد الاستخدام من سبتمبر إلى مايو -->
     <div class="table-box">
       <h3 style="margin-top:0; color:#1e3a8a;">سجل استخدام المعلمين للوسائل (سبتمبر - مايو)</h3>
       <div class="filter-bar">
@@ -290,12 +329,10 @@
       { key: "may", label: "مايو" }
     ];
 
-    // توليد 32 مدرسة مبدئية لتجاوز 30 مدرسة وقابلة للزيادة
     const DEFAULT_SCHOOLS = Array.from({ length: 32 }, (_, i) => `مدرسة صيرة النموذجية ${i + 1}`);
 
-    // هيكل بيانات يدعم أكثر من 1000 معلم بسهولة
-    const STORAGE_KEY_SCHOOLS = "sira_wasail_schools_v1";
-    const STORAGE_KEY_TEACHERS = "sira_wasail_teachers_v1";
+    const STORAGE_KEY_SCHOOLS = "sira_wasail_schools_v3";
+    const STORAGE_KEY_TEACHERS = "sira_wasail_teachers_v3";
 
     let schools = JSON.parse(localStorage.getItem(STORAGE_KEY_SCHOOLS)) || DEFAULT_SCHOOLS;
     let teachers = JSON.parse(localStorage.getItem(STORAGE_KEY_TEACHERS)) || [
@@ -327,64 +364,121 @@
     function buildMonthInputs() {
       const box = document.getElementById("monthsInputsContainer");
       box.innerHTML = MONTHS.map(m => `
-        <div class="month-box">
-          <span>${m.label}</span>
-          <input type="number" min="0" id="month_${m.key}" value="0">
+        <div class="month-row">
+          <span class="month-name">${m.label}</span>
+          <div class="month-input-wrap">
+            <span>عدد الاستخدام:</span>
+            <input type="number" min="0" id="month_${m.key}" value="0" oninput="updateLiveMonthsTotal()">
+          </div>
         </div>
       `).join("");
     }
 
-    function renderSchools() {
+    function updateLiveMonthsTotal() {
+      const total = MONTHS.reduce((sum, m) => {
+        const val = parseInt(document.getElementById("month_" + m.key).value, 10);
+        return sum + (isNaN(val) || val < 0 ? 0 : val);
+      }, 0);
+      document.getElementById("liveMonthsTotal").textContent = total;
+    }
+
+    function getSelectedSchool() {
+      return document.getElementById("schoolSelect").value || schools[0] || "";
+    }
+
+    function updateActiveSchoolBanner() {
+      const school = getSelectedSchool();
+      const countInSchool = teachers.filter(t => t.school === school).length;
+      document.getElementById("activeSchoolBanner").textContent =
+        `المدرسة الحالية: ${school || "غير محددة"} (${countInSchool} معلم تحت هذه المدرسة)`;
+    }
+
+    function renderSchools(selectedSchoolOverride = null) {
       const select = document.getElementById("schoolSelect");
       const filterSelect = document.getElementById("tableSchoolFilter");
-      const currentVal = select.value;
+      const targetSchool = selectedSchoolOverride || select.value || schools[0] || "";
 
       select.innerHTML = schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-      if (currentVal && schools.includes(currentVal)) {
-        select.value = currentVal;
+      if (targetSchool && schools.includes(targetSchool)) {
+        select.value = targetSchool;
       }
 
       const currentFilter = filterSelect.value;
       filterSelect.innerHTML = `<option value="">كل المدارس</option>` +
         schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-      if (currentFilter) filterSelect.value = currentFilter;
+      if (currentFilter && schools.includes(currentFilter)) {
+        filterSelect.value = currentFilter;
+      }
 
-      document.getElementById("schoolsCountText").textContent = `عدد المدارس المخزنة: ${schools.length}`;
+      document.getElementById("schoolsCountText").textContent = `إجمالي المدارس المحفوظة: ${schools.length}`;
+      updateActiveSchoolBanner();
     }
 
-    function addSchool() {
+    function saveSchool() {
       const input = document.getElementById("newSchoolInput");
       const name = input.value.trim();
-      if (!name) return;
+      if (!name) {
+        alert("يرجى كتابة اسم المدرسة أولاً.");
+        return;
+      }
+
       if (!schools.includes(name)) {
         schools.push(name);
         saveToStorage();
-        renderSchools();
-        document.getElementById("schoolSelect").value = name;
       }
+
       input.value = "";
+      renderSchools(name);
+      refreshTeacherDropdown();
+      renderTable();
+      alert("تم حفظ المدرسة: " + name);
     }
 
-    function filterTeacherSelect() {
-      const q = document.getElementById("teacherSearch").value.trim().toLowerCase();
-      const select = document.getElementById("teacherSelect");
-      const filtered = teachers.filter(t => t.name.toLowerCase().includes(q));
+    function onSchoolChanged() {
+      updateActiveSchoolBanner();
+      refreshTeacherDropdown();
+    }
 
-      select.innerHTML = filtered.map(t =>
-        `<option value="${t.id}">${escapeHtml(t.name)} (${escapeHtml(t.school)})</option>`
+    function refreshTeacherDropdown(selectedTeacherId = null) {
+      const q = document.getElementById("teacherSearch").value.trim().toLowerCase();
+      const currentSchool = getSelectedSchool();
+      const select = document.getElementById("teacherSelect");
+
+      const matching = teachers.filter(t => t.name.toLowerCase().includes(q));
+      matching.sort((a, b) => {
+        const aInSchool = a.school === currentSchool ? 0 : 1;
+        const bInSchool = b.school === currentSchool ? 0 : 1;
+        return aInSchool - bInSchool;
+      });
+
+      select.innerHTML = matching.map(t =>
+        `<option value="${t.id}">${escapeHtml(t.name)} — [${escapeHtml(t.school)}]</option>`
       ).join("");
 
+      if (selectedTeacherId) {
+        select.value = String(selectedTeacherId);
+      }
+
+      const schoolTeachersCount = teachers.filter(t => t.school === currentSchool).length;
       document.getElementById("teachersCountText").textContent =
-        `إجمالي المعلمين المسجلين: ${teachers.length} (المعروض: ${filtered.length})`;
+        `إجمالي المعلمين: ${teachers.length} | معلمي المدرسة الحالية: ${schoolTeachersCount}`;
 
       loadSelectedTeacherMonths();
     }
 
-    function addTeacher() {
+    function addTeacherUnderSchool() {
       const input = document.getElementById("newTeacherInput");
       const name = input.value.trim();
-      const school = document.getElementById("schoolSelect").value || schools[0] || "";
-      if (!name) return;
+      const school = getSelectedSchool();
+
+      if (!school) {
+        alert("يرجى تسجيل أو اختيار مدرسة أولاً.");
+        return;
+      }
+      if (!name) {
+        alert("يرجى كتابة اسم المعلم أولاً.");
+        return;
+      }
 
       const newTeacher = {
         id: Date.now(),
@@ -392,25 +486,16 @@
         school,
         months: emptyMonths()
       };
+
       teachers.push(newTeacher);
       saveToStorage();
       input.value = "";
       document.getElementById("teacherSearch").value = "";
-      filterTeacherSelect();
-      document.getElementById("teacherSelect").value = newTeacher.id;
-      loadSelectedTeacherMonths();
-      renderTable();
-    }
 
-    function syncSchoolForTeacher() {
-      const id = Number(document.getElementById("teacherSelect").value);
-      const school = document.getElementById("schoolSelect").value;
-      const teacher = teachers.find(t => t.id === id);
-      if (teacher && school) {
-        teacher.school = school;
-        saveToStorage();
-        renderTable();
-      }
+      updateActiveSchoolBanner();
+      refreshTeacherDropdown(newTeacher.id);
+      renderTable();
+      alert(`تمت إضافة المعلم (${name}) تحت مدرسة (${school}).`);
     }
 
     function loadSelectedTeacherMonths() {
@@ -420,9 +505,7 @@
         const el = document.getElementById("month_" + m.key);
         el.value = teacher ? (teacher.months[m.key] ?? 0) : 0;
       });
-      if (teacher && teacher.school && schools.includes(teacher.school)) {
-        document.getElementById("schoolSelect").value = teacher.school;
-      }
+      updateLiveMonthsTotal();
     }
 
     function saveUsageRecord() {
@@ -433,15 +516,15 @@
         return;
       }
 
-      teacher.school = document.getElementById("schoolSelect").value || teacher.school;
       MONTHS.forEach(m => {
         const val = parseInt(document.getElementById("month_" + m.key).value, 10);
         teacher.months[m.key] = isNaN(val) || val < 0 ? 0 : val;
       });
 
       saveToStorage();
+      updateLiveMonthsTotal();
       renderTable();
-      alert("تم حفظ عدد مرات الاستخدام للمعلم: " + teacher.name);
+      alert(`تم حفظ عدد مرات الاستخدام للمعلم: ${teacher.name} (${teacher.school})`);
     }
 
     function calcTotal(monthsObj) {
@@ -487,10 +570,9 @@
         .replace(/"/g, "&quot;");
     }
 
-    // تهيئة الصفحة
     buildMonthInputs();
     renderSchools();
-    filterTeacherSelect();
+    refreshTeacherDropdown();
     renderTable();
   </script>
 </body>
