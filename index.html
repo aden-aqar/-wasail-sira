@@ -342,6 +342,14 @@
       font-weight: bold;
       color: #1e3a8a;
     }
+    .subject-group-header td {
+      background: #dbeafe !important;
+      color: #1e3a8a !important;
+      font-weight: bold;
+      text-align: right !important;
+      padding: 8px 10px !important;
+      font-size: 13px;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -502,9 +510,17 @@
             <select id="pubSchoolFilter" onchange="renderPublicDashboard()"></select>
           </div>
           <div>
+            <label>📂 اختيار القسم</label>
+            <select id="pubDeptFilter" onchange="renderPublicDashboard()">
+              <option value="wasail">الوسائل</option>
+              <option value="sources">المصادر</option>
+              <option value="lab">المختبر</option>
+            </select>
+          </div>
+          <div>
             <label>📘 اختيار المادة</label>
             <select id="pubSubjectFilter" onchange="renderPublicDashboard()">
-              <option value="ALL">كل المواد</option>
+              <option value="ALL">كل المواد (حسب الترتيب)</option>
               <option value="القرآن الكريم">القرآن الكريم</option>
               <option value="التربية الإسلامية">التربية الإسلامية</option>
               <option value="اللغة العربية">اللغة العربية</option>
@@ -513,7 +529,6 @@
               <option value="الاجتماعيات">الاجتماعيات</option>
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
               <option value="التربية البدنية">التربية البدنية</option>
             </select>
           </div>
@@ -710,7 +725,6 @@
               <option value="الاجتماعيات">الاجتماعيات</option>
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
               <option value="التربية البدنية">التربية البدنية</option>
             </select>
           </div>
@@ -726,7 +740,6 @@
               <option value="الاجتماعيات">الاجتماعيات</option>
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
               <option value="التربية البدنية">التربية البدنية</option>
             </select>
           </div>
@@ -742,7 +755,6 @@
               <option value="الاجتماعيات">الاجتماعيات</option>
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
               <option value="التربية البدنية">التربية البدنية</option>
             </select>
           </div>
@@ -800,7 +812,6 @@
       "الاجتماعيات",
       "اللغة الإنجليزية",
       "الحاسوب",
-      "التربية الفنية",
       "التربية البدنية"
     ];
 
@@ -854,6 +865,11 @@
         .replace(/ئ/g, "ي")
         .replace(/\s+/g, " ")
         .toLowerCase();
+    }
+
+    function isArtEducationSubject(subjectName) {
+      const n = normalizeArabicText(subjectName);
+      return n.includes("الفنيه") || n.includes("فنيه");
     }
 
     function normalizeSchoolName(name) {
@@ -927,12 +943,15 @@
     function parseSubjectsList(rec) {
       const rawArr = [];
       if (Array.isArray(rec?.subjects)) {
-        rec.subjects.forEach(s => { if (String(s || "").trim()) rawArr.push(String(s).trim()); });
+        rec.subjects.forEach(s => {
+          const clean = String(s || "").trim();
+          if (clean && !isArtEducationSubject(clean)) rawArr.push(clean);
+        });
       }
       if (String(rec?.subject || "").trim()) {
         String(rec.subject).split(/[،,\/+|]+/).forEach(part => {
           const clean = part.trim();
-          if (clean) rawArr.push(clean);
+          if (clean && !isArtEducationSubject(clean)) rawArr.push(clean);
         });
       }
       const canonicalMap = new Map();
@@ -984,7 +1003,7 @@
       });
       const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
       const subjects = parseSubjectsList(rec);
-      const subjectStr = subjects.length ? subjects.join("، ") : String(rec?.subject || "").trim();
+      const subjectStr = subjects.length ? subjects.join("، ") : "العلوم";
       const rawSchool = String(rec?.school || rec?.schoolName || fallbackSchool || "").trim();
       const normalizedSchool = normalizeSchoolName(rawSchool) || "مدرسة بازرعة";
       return {
@@ -1071,7 +1090,7 @@
       const v1 = (document.getElementById(s1Id)?.value || "").trim();
       const v2 = (document.getElementById(s2Id)?.value || "").trim();
       const v3 = (document.getElementById(s3Id)?.value || "").trim();
-      const arr = [...new Set([v1, v2, v3].filter(Boolean))];
+      const arr = [...new Set([v1, v2, v3].filter(s => s && !isArtEducationSubject(s)))];
       arr.sort((a, b) => getSubjectPriority(a) - getSubjectPriority(b));
       return arr;
     }
@@ -1865,6 +1884,7 @@
       const normGradeFilter = normalizeArabicText(filters.grade);
 
       return list.filter(r => {
+        if (isArtEducationSubject(r.subject)) return false;
         if (filters.school !== "ALL" && normalizeArabicText(r.school) !== normSchoolFilter) return false;
         if (!recordMatchesSubject(r, filters.subject)) return false;
         if (filters.grade !== "ALL" && normalizeArabicText(r.grade) !== normGradeFilter) return false;
@@ -1880,9 +1900,64 @@
       return extractMonthValue(record.months, monthFilter);
     }
 
+    function getRecordPrimarySubject(record, selectedSubjectFilter = "ALL") {
+      const subs = parseSubjectsList(record);
+      if (selectedSubjectFilter && selectedSubjectFilter !== "ALL") {
+        const matched = subs.find(s => normalizeArabicText(s) === normalizeArabicText(selectedSubjectFilter));
+        if (matched) return matched;
+      }
+      if (subs.length) return subs[0];
+      const canonical = ALL_SUBJECTS.find(s => normalizeArabicText(record.subject).includes(normalizeArabicText(s)));
+      return canonical || String(record.subject || "العلوم").trim();
+    }
+
+    function buildOrderedSubjectGroups(recordsList, monthFilter, selectedSubjectFilter = "ALL") {
+      const enriched = recordsList.map(r => {
+        const primarySubject = getRecordPrimarySubject(r, selectedSubjectFilter);
+        const periodValue = sumRecordByMonthFilter(r, monthFilter);
+        const yearlyTotal = MONTHS.reduce((sum, m) => sum + extractMonthValue(r.months, m.key), 0);
+        return {
+          id: r.id,
+          school: normalizeSchoolName(r.school) || r.school,
+          teacher: r.teacher,
+          subject: r.subject,
+          subjects: r.subjects,
+          primarySubject,
+          grade: r.grade,
+          periodValue,
+          yearlyTotal
+        };
+      });
+
+      const groupsMap = new Map();
+      enriched.forEach(item => {
+        const key = normalizeArabicText(item.primarySubject);
+        if (!groupsMap.has(key)) {
+          groupsMap.set(key, {
+            subjectName: item.primarySubject,
+            priority: getSubjectPriority(item.primarySubject),
+            teachers: []
+          });
+        }
+        groupsMap.get(key).teachers.push(item);
+      });
+
+      const orderedGroups = [...groupsMap.values()].sort((a, b) => {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        return a.subjectName.localeCompare(b.subjectName, "ar");
+      });
+
+      orderedGroups.forEach(group => {
+        group.teachers.sort((a, b) => String(a.teacher || "").localeCompare(String(b.teacher || ""), "ar"));
+      });
+
+      return orderedGroups;
+    }
+
     function buildComparisonMetrics() {
       const filters = {
         school: document.getElementById("pubSchoolFilter")?.value || "ALL",
+        dept: document.getElementById("pubDeptFilter")?.value || "wasail",
         month: document.getElementById("pubMonthFilter")?.value || "ALL",
         subject: document.getElementById("pubSubjectFilter")?.value || "ALL",
         grade: document.getElementById("pubGradeFilter")?.value || "ALL",
@@ -1907,6 +1982,10 @@
 
       const sortedDepts = Object.values(deptStats)
         .sort((a, b) => b.totalSessions - a.totalSessions);
+
+      const activeDeptKey = DEPTS[filters.dept] ? filters.dept : "wasail";
+      const activeDeptRecords = getFilteredDeptRecords(activeDeptKey, filters);
+      const subjectGroups = buildOrderedSubjectGroups(activeDeptRecords, filters.month, filters.subject);
 
       const schoolTotals = {};
       getSchoolNames().forEach(sName => {
@@ -1948,40 +2027,14 @@
       const highestSchool = activeSchools.length ? activeSchools[0] : null;
       const lowestSchool = activeSchools.length ? activeSchools[activeSchools.length - 1] : null;
 
-      const unifiedRows = [];
-      deptKeys.forEach(k => {
-        getFilteredDeptRecords(k, filters).forEach(r => {
-          const periodValue = sumRecordByMonthFilter(r, filters.month);
-          const yearlyTotal = MONTHS.reduce((sum, m) => sum + extractMonthValue(r.months, m.key), 0);
-          unifiedRows.push({
-            id: r.id,
-            deptKey: k,
-            deptLabel: DEPTS[k].label,
-            school: normalizeSchoolName(r.school) || r.school,
-            teacher: r.teacher,
-            subject: r.subject,
-            subjects: r.subjects,
-            grade: r.grade,
-            periodValue,
-            yearlyTotal
-          });
-        });
-      });
-
-      unifiedRows.sort((a, b) => {
-        if (b.periodValue !== a.periodValue) return b.periodValue - a.periodValue;
-        const pA = getSubjectPriority(a.subject);
-        const pB = getSubjectPriority(b.subject);
-        if (pA !== pB) return pA - pB;
-        return String(a.teacher || "").localeCompare(String(b.teacher || ""), "ar");
-      });
-
       return {
         filters,
+        activeDeptKey,
         deptStats,
         sortedDepts,
         schoolRows,
-        unifiedRows,
+        activeDeptRecords,
+        subjectGroups,
         highestSchool,
         lowestSchool
       };
@@ -1992,14 +2045,24 @@
       const tableWrap = document.getElementById("publicComparisonTableWrap");
       if (!cardsWrap || !tableWrap) return;
 
-      const { filters, deptStats, sortedDepts, schoolRows, unifiedRows, highestSchool, lowestSchool } = buildComparisonMetrics();
+      const {
+        filters,
+        activeDeptKey,
+        deptStats,
+        sortedDepts,
+        activeDeptRecords,
+        subjectGroups,
+        highestSchool,
+        lowestSchool
+      } = buildComparisonMetrics();
 
+      const deptLabel = DEPTS[activeDeptKey]?.short || "الوسائل";
       const monthLabel = filters.month === "ALL"
         ? "كل الأشهر (سبتمبر - مايو)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const schoolLabel = filters.school === "ALL" ? "كل المدارس" : filters.school;
-      const subjectLabel = filters.subject === "ALL" ? "كل المواد" : filters.subject;
+      const subjectLabel = filters.subject === "ALL" ? "كل المواد (حسب الترتيب)" : filters.subject;
 
       const topDept = sortedDepts[0];
       const lowDept = sortedDepts[sortedDepts.length - 1];
@@ -2018,7 +2081,7 @@
         <div class="stat-box low">
           <h4>المدرسة الأقل استخداماً</h4>
           <div class="stat-value">${lowestSchool ? `${escapeHtml(lowestSchool.school)} (${lowestSchool.grandTotal})` : "لا توجد بيانات"}</div>
-          <div style="font-size:12px;color:#374151;">عدد السجلات المطابقة: ${unifiedRows.length}</div>
+          <div style="font-size:12px;color:#374151;">عدد السجلات في القسم: ${activeDeptRecords.length}</div>
         </div>
         <div class="stat-box">
           <h4>إجمالي عدد الاستخدام حسب القسم</h4>
@@ -2032,14 +2095,13 @@
 
       let html = `
         <div class="banner-info">
-          الجدول الموحد التفاعلي — المدرسة: <b>${escapeHtml(schoolLabel)}</b> • المادة: <b>${escapeHtml(subjectLabel)}</b> • الشهر: <b>${escapeHtml(monthLabel)}</b>
+          الجدول الموحد التفاعلي — المدرسة: <b>${escapeHtml(schoolLabel)}</b> • القسم: <b>${escapeHtml(deptLabel)}</b> • المادة: <b>${escapeHtml(subjectLabel)}</b> • الشهر: <b>${escapeHtml(monthLabel)}</b>
         </div>
         <table>
           <thead>
             <tr>
               <th>#</th>
               <th>المدرسة</th>
-              <th>القسم</th>
               <th>المعلم</th>
               <th>المواد</th>
               <th>الصف</th>
@@ -2050,27 +2112,36 @@
           <tbody>
       `;
 
-      if (!unifiedRows.length) {
+      if (!subjectGroups.length) {
         html += `
           <tr>
-            <td colspan="8" style="color:#64748b;padding:14px;">لا توجد بيانات مطابقة لاختيارات (المدرسة / المادة / الشهر) الحالية.</td>
+            <td colspan="7" style="color:#64748b;padding:14px;">لا توجد بيانات مطابقة لاختيارات (المدرسة / القسم / المادة / الشهر) الحالية.</td>
           </tr>
         `;
       } else {
-        unifiedRows.forEach((row, index) => {
-          const bgColor = getSchoolLightColor(row.school);
+        let serial = 0;
+        subjectGroups.forEach(group => {
           html += `
-            <tr style="background-color:${bgColor};">
-              <td style="background-color:${bgColor};"><b>${index + 1}</b></td>
-              <td style="background-color:${bgColor};"><b>${escapeHtml(row.school)}</b></td>
-              <td style="background-color:${bgColor};">${escapeHtml(row.deptLabel)}</td>
-              <td style="background-color:${bgColor};"><b>${escapeHtml(row.teacher)}</b></td>
-              <td style="background-color:${bgColor};">${formatSubjectsBadges(row)}</td>
-              <td style="background-color:${bgColor};">${escapeHtml(row.grade)}</td>
-              <td style="background-color:${bgColor};font-weight:bold;color:#0f766e;">${row.periodValue}</td>
-              <td class="total-cell">${row.yearlyTotal}</td>
+            <tr class="subject-group-header">
+              <td colspan="7">📘 مادة: ${escapeHtml(group.subjectName)} (عدد المعلمين: ${group.teachers.length})</td>
             </tr>
           `;
+
+          group.teachers.forEach(row => {
+            serial += 1;
+            const bgColor = getSchoolLightColor(row.school);
+            html += `
+              <tr style="background-color:${bgColor};">
+                <td style="background-color:${bgColor};"><b>${serial}</b></td>
+                <td style="background-color:${bgColor};"><b>${escapeHtml(row.school)}</b></td>
+                <td style="background-color:${bgColor};"><b>${escapeHtml(row.teacher)}</b></td>
+                <td style="background-color:${bgColor};">${formatSubjectsBadges(row)}</td>
+                <td style="background-color:${bgColor};">${escapeHtml(row.grade)}</td>
+                <td style="background-color:${bgColor};font-weight:bold;color:#0f766e;">${row.periodValue}</td>
+                <td class="total-cell">${row.yearlyTotal}</td>
+              </tr>
+            `;
+          });
         });
       }
 
@@ -2200,40 +2271,50 @@
       return `
         <div class="analysis-box">
           <h3>التحليل الشامل لبيانات الاستخدام والمقارنة الشهرية</h3>
-          <p><b>نطاق التقرير:</b> الفترة الزمنية (${escapeHtml(monthLabel)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
+          <p><b>نطاق التقرير:</b> القسم (${escapeHtml(DEPTS[filters.dept]?.short || "الوسائل")})، الفترة الزمنية (${escapeHtml(monthLabel)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
           <p><b>توزيع الاستخدام حسب الأقسام:</b> بلغ إجمالي استخدام الوسائل التعليمية (<b>${deptStats.wasail.totalSessions}</b>)، ومصادر التعلم (<b>${deptStats.sources.totalSessions}</b>)، والمختبر المدرسي (<b>${deptStats.lab.totalSessions}</b>)، منها (<b>${lab4To9Total}</b>) في صفوف الرابع إلى التاسع الأساسي.</p>
           <p><b>الترتيب والمقارنة بين المدارس:</b> جاءت المدارس الأعلى استخداماً وفق الترتيب التنازلي: <b>${escapeHtml(top3SchoolsText)}</b>. وتُعد (${highestSchool ? escapeHtml(highestSchool.school) : "لا يوجد"}) الأعلى استخداماً، بينما تُعد (${lowestSchool ? escapeHtml(lowestSchool.school) : "لا يوجد"}) الأقل استخداماً ضمن الفلاتر المختارة.</p>
-          <p><b>المعلمون متعددو المواد وأولوية المواد:</b> رُتبت الكشوف بحيث يتصدرها معلمو القرآن الكريم ثم التربية الإسلامية ثم اللغة العربية، مع إظهار كافة المواد المضافة لكل معلم، ورصد (<b>${multiSubjectCount}</b>) سجلاً لمعلمين يدرّسون أكثر من مادة.</p>
+          <p><b>المعلمون متعددو المواد وأولوية المواد:</b> رُتبت الكشوف بحيث يتصدرها معلمو القرآن الكريم ثم التربية الإسلامية ثم اللغة العربية وفق الترتيب المسجل للمواد، مع عرض معلمي كل مادة تحتها ورصد (<b>${multiSubjectCount}</b>) سجلاً لمعلمين يدرّسون أكثر من مادة.</p>
         </div>
       `;
     }
 
     function exportComparativeWord() {
-      const { filters, deptStats, schoolRows, unifiedRows, highestSchool, lowestSchool } = buildComparisonMetrics();
+      const { filters, activeDeptKey, deptStats, schoolRows, subjectGroups, highestSchool, lowestSchool } = buildComparisonMetrics();
+      const deptLabel = DEPTS[activeDeptKey]?.short || "الوسائل";
       const monthLabel = filters.month === "ALL"
         ? "كل الأشهر (سبتمبر - مايو)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const analysisHtml = generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, highestSchool, lowestSchool);
 
-      const rowsHtml = unifiedRows.map((r, i) => {
-        const bg = getSchoolLightColor(r.school);
-        return `
-          <tr style="background-color:${bg};">
-            <td><b>${i + 1}</b></td>
-            <td><b>${escapeHtml(r.school)}</b></td>
-            <td>${escapeHtml(r.deptLabel)}</td>
-            <td><b>${escapeHtml(r.teacher)}</b></td>
-            <td>${escapeHtml(r.subject)}</td>
-            <td>${escapeHtml(r.grade)}</td>
-            <td><b>${r.periodValue}</b></td>
-            <td><b>${r.yearlyTotal}</b></td>
+      let serial = 0;
+      const rowsHtml = subjectGroups.map(group => {
+        const groupHeader = `
+          <tr style="background-color:#dbeafe;">
+            <td colspan="7" style="text-align:right;font-weight:bold;color:#1e3a8a;">📘 مادة: ${escapeHtml(group.subjectName)}</td>
           </tr>
         `;
+        const teachersHtml = group.teachers.map(r => {
+          serial += 1;
+          const bg = getSchoolLightColor(r.school);
+          return `
+            <tr style="background-color:${bg};">
+              <td><b>${serial}</b></td>
+              <td><b>${escapeHtml(r.school)}</b></td>
+              <td><b>${escapeHtml(r.teacher)}</b></td>
+              <td>${escapeHtml(r.subject)}</td>
+              <td>${escapeHtml(r.grade)}</td>
+              <td><b>${r.periodValue}</b></td>
+              <td><b>${r.yearlyTotal}</b></td>
+            </tr>
+          `;
+        }).join("");
+        return groupHeader + teachersHtml;
       }).join("");
 
       const html = `
-        <h2>تقرير المقارنة والتحليل الشامل — ${escapeHtml(monthLabel)}</h2>
+        <h2>تقرير المقارنة والتحليل الشامل (${escapeHtml(deptLabel)}) — ${escapeHtml(monthLabel)}</h2>
         ${analysisHtml}
         <h3>الجدول الموحد لنتائج الاستخدام (${escapeHtml(monthLabel)})</h3>
         <table>
@@ -2241,7 +2322,6 @@
             <tr>
               <th>#</th>
               <th>المدرسة</th>
-              <th>القسم</th>
               <th>المعلم</th>
               <th>المواد</th>
               <th>الصف</th>
@@ -2285,7 +2365,7 @@
           <h3>تحليل أداء الكشف الحالي</h3>
           <p><b>إجمالي السجلات:</b> ${list.length} | <b>إجمالي عدد الاستخدام:</b> ${totalUsageAll} | <b>المتوسط لكل سجل:</b> ${avgUsage}</p>
           <p><b>الالتزام بالحد المطلوب (≥ ${MIN_YEARLY_QUOTA}):</b> ${compliantCount} مستوفٍ من أصل ${list.length} سجلات.</p>
-          <p><b>ترتيب الكشف:</b> مرتب حسب أولوية المواد (القرآن الكريم، ثم التربية الإسلامية، ثم اللغة العربية، ثم باقي المواد) مع عرض جميع المواد المضافة لكل معلم.</p>
+          <p><b>ترتيب الكشف:</b> مرتب حسب أولوية المواد المسجلة مع عرض جميع المواد المضافة لكل معلم.</p>
         </div>
         <table>
           <thead>
