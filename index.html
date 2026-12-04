@@ -1953,6 +1953,19 @@
       return extractMonthValue(record.months, monthFilter);
     }
 
+    function getActiveUsedMonthsLabel(recordsList, monthFilter) {
+      if (monthFilter && monthFilter !== "ALL") {
+        return MONTHS.find(m => m.key === monthFilter)?.label || monthFilter;
+      }
+      const activeMonths = MONTHS.filter(m =>
+        recordsList.some(r => extractMonthValue(r.months, m.key) > 0)
+      );
+      if (!activeMonths.length) {
+        return "لا يوجد استخدام مسجل";
+      }
+      return activeMonths.map(m => m.label).join(" و ");
+    }
+
     function getRecordPrimarySubject(record, selectedSubjectFilter = "ALL") {
       const subs = parseSubjectsList(record);
       if (selectedSubjectFilter && selectedSubjectFilter !== "ALL") {
@@ -2040,6 +2053,7 @@
       const activeDeptKey = DEPTS[filters.dept] ? filters.dept : "wasail";
       const activeDeptRecords = getFilteredDeptRecords(activeDeptKey, filters);
       const subjectGroups = buildOrderedSubjectGroups(activeDeptRecords, filters.month, filters.subject);
+      const activeMonthsText = getActiveUsedMonthsLabel(activeDeptRecords, filters.month);
 
       const schoolTotals = {};
       getSchoolNames().forEach(sName => {
@@ -2089,6 +2103,7 @@
         schoolRows,
         activeDeptRecords,
         subjectGroups,
+        activeMonthsText,
         highestSchool,
         lowestSchool
       };
@@ -2106,15 +2121,12 @@
         sortedDepts,
         activeDeptRecords,
         subjectGroups,
+        activeMonthsText,
         highestSchool,
         lowestSchool
       } = buildComparisonMetrics();
 
       const deptLabel = DEPTS[activeDeptKey]?.short || "الوسائل";
-      const monthLabel = filters.month === "ALL"
-        ? "كل الأشهر (سبتمبر - مايو)"
-        : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
-
       const schoolLabel = filters.school === "ALL" ? "كل المدارس" : filters.school;
       const subjectLabel = filters.subject === "ALL" ? "كل المواد (حسب الترتيب)" : filters.subject;
 
@@ -2130,7 +2142,7 @@
         <div class="stat-box high">
           <h4>المدرسة الأعلى استخداماً</h4>
           <div class="stat-value">${highestSchool ? `${escapeHtml(highestSchool.school)} (${highestSchool.grandTotal})` : "لا توجد بيانات"}</div>
-          <div style="font-size:12px;color:#374151;">الفترة: ${escapeHtml(monthLabel)}</div>
+          <div style="font-size:12px;color:#374151;">الأشهر المسجلة: ${escapeHtml(activeMonthsText)}</div>
         </div>
         <div class="stat-box low">
           <h4>المدرسة الأقل استخداماً</h4>
@@ -2149,7 +2161,7 @@
 
       let html = `
         <div class="banner-info">
-          الجدول الموحد التفاعلي — المدرسة: <b>${escapeHtml(schoolLabel)}</b> • القسم: <b>${escapeHtml(deptLabel)}</b> • المادة: <b>${escapeHtml(subjectLabel)}</b> • الشهر: <b>${escapeHtml(monthLabel)}</b>
+          الجدول الموحد التفاعلي — المدرسة: <b>${escapeHtml(schoolLabel)}</b> • القسم: <b>${escapeHtml(deptLabel)}</b> • المادة: <b>${escapeHtml(subjectLabel)}</b> • الأشهر المسجل لها استخدام: <b>${escapeHtml(activeMonthsText)}</b>
         </div>
         <table>
           <thead>
@@ -2159,7 +2171,7 @@
               <th>المعلم</th>
               <th>المواد</th>
               <th>الصف</th>
-              <th>الاستخدام (${escapeHtml(monthLabel)})</th>
+              <th>الاستخدام (${escapeHtml(activeMonthsText)})</th>
               <th>إجمالي (سبتمبر - مايو)</th>
             </tr>
           </thead>
@@ -2303,11 +2315,7 @@
       URL.revokeObjectURL(url);
     }
 
-    function generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, highestSchool, lowestSchool) {
-      const monthLabel = filters.month === "ALL"
-        ? "جميع الأشهر (سبتمبر - مايو)"
-        : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
-
+    function generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, activeMonthsText, highestSchool, lowestSchool) {
       const multiSubjectCount = ["wasail", "sources", "lab"].reduce((acc, k) => {
         return acc + getFilteredDeptRecords(k, filters).filter(r => parseSubjectsList(r).length > 1).length;
       }, 0);
@@ -2325,7 +2333,7 @@
       return `
         <div class="analysis-box">
           <h3>التحليل الشامل لبيانات الاستخدام والمقارنة الشهرية</h3>
-          <p><b>نطاق التقرير:</b> القسم (${escapeHtml(DEPTS[filters.dept]?.short || "الوسائل")})، الفترة الزمنية (${escapeHtml(monthLabel)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
+          <p><b>نطاق التقرير:</b> القسم (${escapeHtml(DEPTS[filters.dept]?.short || "الوسائل")})، الأشهر المسجل لها استخدام (${escapeHtml(activeMonthsText)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
           <p><b>توزيع الاستخدام حسب الأقسام:</b> بلغ إجمالي استخدام الوسائل التعليمية (<b>${deptStats.wasail.totalSessions}</b>)، ومصادر التعلم (<b>${deptStats.sources.totalSessions}</b>)، والمختبر المدرسي (<b>${deptStats.lab.totalSessions}</b>)، منها (<b>${lab4To9Total}</b>) في صفوف الرابع إلى التاسع الأساسي.</p>
           <p><b>الترتيب والمقارنة بين المدارس:</b> جاءت المدارس الأعلى استخداماً وفق الترتيب التنازلي: <b>${escapeHtml(top3SchoolsText)}</b>. وتُعد (${highestSchool ? escapeHtml(highestSchool.school) : "لا يوجد"}) الأعلى استخداماً، بينما تُعد (${lowestSchool ? escapeHtml(lowestSchool.school) : "لا يوجد"}) الأقل استخداماً ضمن الفلاتر المختارة.</p>
           <p><b>المعلمون متعددو المواد وأولوية المواد:</b> رُتبت الكشوف حسب الترتيب المسجل للمواد مع عرض معلمي كل مادة تحتها بلون فاتح مميز لكل مادة ورصد (<b>${multiSubjectCount}</b>) سجلاً لمعلمين يدرّسون أكثر من مادة.</p>
@@ -2334,13 +2342,10 @@
     }
 
     function exportComparativeWord() {
-      const { filters, activeDeptKey, deptStats, schoolRows, subjectGroups, highestSchool, lowestSchool } = buildComparisonMetrics();
+      const { filters, activeDeptKey, deptStats, schoolRows, subjectGroups, activeMonthsText, highestSchool, lowestSchool } = buildComparisonMetrics();
       const deptLabel = DEPTS[activeDeptKey]?.short || "الوسائل";
-      const monthLabel = filters.month === "ALL"
-        ? "كل الأشهر (سبتمبر - مايو)"
-        : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
-      const analysisHtml = generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, highestSchool, lowestSchool);
+      const analysisHtml = generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, activeMonthsText, highestSchool, lowestSchool);
 
       let serial = 0;
       const rowsHtml = subjectGroups.map(group => {
@@ -2367,9 +2372,9 @@
       }).join("");
 
       const html = `
-        <h2>تقرير المقارنة والتحليل الشامل (${escapeHtml(deptLabel)}) — ${escapeHtml(monthLabel)}</h2>
+        <h2>تقرير المقارنة والتحليل الشامل (${escapeHtml(deptLabel)}) — ${escapeHtml(activeMonthsText)}</h2>
         ${analysisHtml}
-        <h3>الجدول الموحد لنتائج الاستخدام (${escapeHtml(monthLabel)})</h3>
+        <h3>الجدول الموحد لنتائج الاستخدام (${escapeHtml(activeMonthsText)})</h3>
         <table>
           <thead>
             <tr>
@@ -2378,7 +2383,7 @@
               <th>المعلم</th>
               <th>المواد</th>
               <th>الصف</th>
-              <th>الاستخدام (${escapeHtml(monthLabel)})</th>
+              <th>الاستخدام (${escapeHtml(activeMonthsText)})</th>
               <th>الإجمالي العام</th>
             </tr>
           </thead>
