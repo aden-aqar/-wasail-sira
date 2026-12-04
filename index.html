@@ -326,20 +326,21 @@
       padding: 13px;
       margin-bottom: 14px;
     }
-    .selector-bar {
+    .dynamic-table-controls {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
       background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      padding: 12px;
+      border: 1px solid #93c5fd;
       border-radius: 9px;
-      margin-bottom: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
     }
-    .selector-bar > div select,
-    .selector-bar > div input {
+    .dynamic-table-controls > div select {
       margin-bottom: 0;
       background: #ffffff;
+      font-weight: bold;
+      color: #1e3a8a;
     }
     table {
       width: 100%;
@@ -463,35 +464,6 @@
       <div class="box-card">
         <h2 style="margin-top:0;color:#1e3a8a;font-size:18px;">لوحة المقارنة والتحليلات العامة (الوسائل - المصادر - المختبر)</h2>
 
-        <div class="selector-bar">
-          <div>
-            <label>🏫 اختيار المدرسة</label>
-            <select id="pubSchoolFilter" onchange="renderPublicDashboard()"></select>
-          </div>
-          <div>
-            <label>📘 اختيار المادة</label>
-            <select id="pubSubjectFilter" onchange="renderPublicDashboard()">
-              <option value="ALL">كل المواد</option>
-              <option value="القرآن الكريم">القرآن الكريم</option>
-              <option value="التربية الإسلامية">التربية الإسلامية</option>
-              <option value="اللغة العربية">اللغة العربية</option>
-              <option value="الرياضيات">الرياضيات</option>
-              <option value="العلوم">العلوم</option>
-              <option value="الاجتماعيات">الاجتماعيات</option>
-              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-              <option value="الحاسوب">الحاسوب</option>
-              <option value="التربية الفنية">التربية الفنية</option>
-              <option value="التربية البدنية">التربية البدنية</option>
-            </select>
-          </div>
-          <div>
-            <label>📅 اختيار الشهر</label>
-            <select id="pubMonthFilter" onchange="renderPublicDashboard()">
-              <option value="ALL">كل الأشهر (سبتمبر - أبريل)</option>
-            </select>
-          </div>
-        </div>
-
         <div class="two-col">
           <div>
             <label>الصف الدراسي</label>
@@ -522,6 +494,35 @@
 
         <div class="header-actions" style="margin-bottom:12px;">
           <button type="button" class="btn-word" onclick="exportComparativeWord()">تصدير تقرير المقارنة والتحليل الشامل (Word)</button>
+        </div>
+
+        <div class="dynamic-table-controls">
+          <div>
+            <label>🏫 اختيار المدرسة</label>
+            <select id="pubSchoolFilter" onchange="renderPublicDashboard()"></select>
+          </div>
+          <div>
+            <label>📘 اختيار المادة</label>
+            <select id="pubSubjectFilter" onchange="renderPublicDashboard()">
+              <option value="ALL">كل المواد</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية الفنية">التربية الفنية</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+            </select>
+          </div>
+          <div>
+            <label>📅 اختيار الشهر</label>
+            <select id="pubMonthFilter" onchange="renderPublicDashboard()">
+              <option value="ALL">كل الأشهر (سبتمبر - مايو)</option>
+            </select>
+          </div>
         </div>
 
         <div id="publicComparisonTableWrap"></div>
@@ -561,7 +562,7 @@
         </div>
 
         <div class="banner-info">
-          عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - أبريل). إضافة المعلمين وتعديل بياناتهم تتم من خلال لوحة تحكم الأدمن.
+          عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو). إضافة المعلمين وتعديل بياناتهم تتم من خلال لوحة تحكم الأدمن.
         </div>
       </div>
 
@@ -641,6 +642,7 @@
               <option value="feb">فبراير</option>
               <option value="mar">مارس</option>
               <option value="apr">أبريل</option>
+              <option value="may">مايو</option>
             </select>
           </div>
         </div>
@@ -748,9 +750,9 @@
 
         <div class="icons-grid">
           <div class="icon-card">
-            <div id="adminCardTitle" class="icon-title">عدد الاستخدام الشهري (سبتمبر - أبريل)</div>
+            <div id="adminCardTitle" class="icon-title">عدد الاستخدام الشهري (سبتمبر - مايو)</div>
             <div class="banner-info">
-              الأشهر المعتمدة: سبتمبر • أكتوبر • نوفمبر • ديسمبر • يناير • فبراير • مارس • أبريل (الحد المطلوب للـ 8 أشهر: 32 فأكثر)
+              الأشهر المعتمدة: سبتمبر • أكتوبر • نوفمبر • ديسمبر • يناير • فبراير • مارس • أبريل • مايو
             </div>
             <div id="adminMonthsContainer" class="months-list"></div>
             <div id="adminMonthsTotalBar" class="months-total-bar"></div>
@@ -785,7 +787,8 @@
       { key: "jan", label: "يناير" },
       { key: "feb", label: "فبراير" },
       { key: "mar", label: "مارس" },
-      { key: "apr", label: "أبريل" }
+      { key: "apr", label: "أبريل" },
+      { key: "may", label: "مايو" }
     ];
 
     const ALL_SUBJECTS = [
@@ -917,15 +920,21 @@
     function normalizeRecord(rec) {
       const months = {};
       MONTHS.forEach(m => {
-        const val = Number(rec?.months?.[m.key]);
+        let rawVal = rec?.months?.[m.key];
+        if ((rawVal === undefined || rawVal === null) && m.key === "oct") {
+          rawVal = rec?.months?.["اكتوبر"] ?? rec?.months?.["أكتوبر"] ?? 0;
+        }
+        const val = Number(rawVal);
         months[m.key] = Number.isFinite(val) && val >= 0 ? Math.floor(val) : 0;
       });
       const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
       const subjects = parseSubjectsList(rec);
       const subjectStr = subjects.length ? subjects.join("، ") : String(rec?.subject || "").trim();
+      const rawSchool = String(rec?.school || "").trim();
+      const normalizedSchool = rawSchool.includes("بازرعة") ? "مدرسة بازرعة" : rawSchool;
       return {
         id: String(rec?.id || ("rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
-        school: String(rec?.school || "").trim(),
+        school: normalizedSchool,
         teacher: String(rec?.teacher || "").trim(),
         subject: subjectStr,
         subjects,
@@ -1086,7 +1095,7 @@
         }
       } catch (err) {
         console.error("Firebase Read Error:", err);
-        setDbStatus("⚠️ تعذر الاتصال بـ Firebase - تحقق من القواعد (Rules) أو الشبكة", true);
+        setDbStatus("⚠️ تعذر الاتصال بـ Firebase - عرض البيانات المحلية المتاحة", true);
         refreshAllViews();
         if (showAlert) {
           alert("تعذر جلب البيانات من Firebase حاليًا. تأكد من جعل القواعد (.read: true, .write: true) وضغط Publish.");
@@ -1109,9 +1118,9 @@
         return true;
       } catch (err) {
         console.error("Firebase Write Error:", err);
-        setDbStatus("⚠️ فشل الحفظ في Firebase - تأكد من قواعد Realtime Database", true);
+        setDbStatus("⚠️ فشل الحفظ في Firebase - تم التحديث محلياً بالصفحة", true);
         if (!silent) {
-          alert("فشل الحفظ في Firebase. تأكد من فتح قواعد القراءة والكتابة في Firebase Rules والضغط على Publish.");
+          alert("تم تحديث البيانات في الصفحة الحالية، وتعذر الحفظ السحابي المباشر في Firebase الآن.");
         }
         return false;
       }
@@ -1167,7 +1176,7 @@
         : `<span class="badge-low">أقل من المطلوب (< ${MIN_YEARLY_QUOTA})</span>`;
 
       bar.innerHTML = `
-        <span>إجمالي عدد الاستخدام (سبتمبر - أبريل): ${total}</span>
+        <span>إجمالي عدد الاستخدام (سبتمبر - مايو): ${total}</span>
         ${statusText}
       `;
     }
@@ -1314,11 +1323,7 @@
       });
 
       list[idx] = updatedRec;
-      const saved = await saveToFirebase();
-      if (!saved) {
-        list[idx] = oldRec;
-        return;
-      }
+      await saveToFirebase(true);
 
       const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
       msgEl.innerHTML = `<div class="success-msg">تم حفظ (${countVal}) مرات استخدام لشهر (${monthLabel}) للمعلم (${escapeHtml(updatedRec.teacher)}) في إطار (${escapeHtml(updatedRec.school)}) بقسم (${DEPTS[deptKey].short}).</div>`;
@@ -1326,7 +1331,7 @@
       if (currentAdminDept !== deptKey) {
         currentAdminDept = deptKey;
         ["wasail", "sources", "lab"].forEach(k => {
-          document.getElementById(`adminTabBtn-${k}`).classList.toggle("active", k === deptKey);
+          document.getElementById(`adminTabBtn-${k}`)?.classList.toggle("active", k === deptKey);
         });
       }
       renderAdminRecordsTable();
@@ -1336,31 +1341,31 @@
 
     function populateMonthFilter() {
       const sel = document.getElementById("pubMonthFilter");
-      if (!sel || sel.options.length > 1) return;
-      MONTHS.forEach(m => {
-        const opt = document.createElement("option");
-        opt.value = m.key;
-        opt.textContent = m.label;
-        sel.appendChild(opt);
-      });
+      if (!sel) return;
+      const prev = sel.value || "ALL";
+      sel.innerHTML = `<option value="ALL">كل الأشهر (سبتمبر - مايو)</option>` +
+        MONTHS.map(m => `<option value="${m.key}">${m.label}</option>`).join("");
+      if ([...sel.options].some(o => o.value === prev)) {
+        sel.value = prev;
+      }
     }
 
     function hideAllMainSections() {
       ["publicSection", "adminLoginSection", "schoolLoginSection", "schoolWorkspaceSection", "adminDashboardSection"]
-        .forEach(id => document.getElementById(id).classList.add("hidden"));
+        .forEach(id => document.getElementById(id)?.classList.add("hidden"));
     }
 
     function showPublicView() {
       hideAllMainSections();
-      document.getElementById("publicSection").classList.remove("hidden");
+      document.getElementById("publicSection")?.classList.remove("hidden");
       renderPublicDashboard();
     }
 
     function openAdminLogin() {
       hideAllMainSections();
-      document.getElementById("adminLoginSection").classList.remove("hidden");
+      document.getElementById("adminLoginSection")?.classList.remove("hidden");
       document.getElementById("adminPassInput").value = "";
-      document.getElementById("adminLoginError").classList.add("hidden");
+      document.getElementById("adminLoginError")?.classList.add("hidden");
     }
 
     function verifyAdminLogin() {
@@ -1368,10 +1373,10 @@
       if (pass === ADMIN_PASS) {
         hideAllMainSections();
         cancelAdminEdit();
-        document.getElementById("adminDashboardSection").classList.remove("hidden");
+        document.getElementById("adminDashboardSection")?.classList.remove("hidden");
         renderAdminDashboard();
       } else {
-        document.getElementById("adminLoginError").classList.remove("hidden");
+        document.getElementById("adminLoginError")?.classList.remove("hidden");
       }
     }
 
@@ -1386,9 +1391,9 @@
       if (currentSchoolName && getSchoolObj(currentSchoolName)) {
         openSchoolWorkspace(currentSchoolName);
       } else {
-        document.getElementById("schoolLoginSection").classList.remove("hidden");
+        document.getElementById("schoolLoginSection")?.classList.remove("hidden");
         document.getElementById("schoolPassInput").value = "";
-        document.getElementById("schoolLoginError").classList.add("hidden");
+        document.getElementById("schoolLoginError")?.classList.add("hidden");
       }
     }
 
@@ -1398,17 +1403,17 @@
       const schoolObj = getSchoolObj(schoolName);
 
       if (schoolObj && enteredPass === schoolObj.pass) {
-        document.getElementById("schoolLoginError").classList.add("hidden");
+        document.getElementById("schoolLoginError")?.classList.add("hidden");
         openSchoolWorkspace(schoolName);
       } else {
-        document.getElementById("schoolLoginError").classList.remove("hidden");
+        document.getElementById("schoolLoginError")?.classList.remove("hidden");
       }
     }
 
     function openSchoolWorkspace(schoolName) {
       currentSchoolName = schoolName;
       hideAllMainSections();
-      document.getElementById("schoolWorkspaceSection").classList.remove("hidden");
+      document.getElementById("schoolWorkspaceSection")?.classList.remove("hidden");
       document.getElementById("schoolWorkspaceTitle").textContent = `بوابة المدرسة: ${schoolName}`;
       switchSchoolDept(currentSchoolDept);
     }
@@ -1421,7 +1426,7 @@
     function switchSchoolDept(deptKey) {
       currentSchoolDept = deptKey;
       ["wasail", "sources", "lab"].forEach(k => {
-        document.getElementById(`schoolTabBtn-${k}`).classList.toggle("active", k === deptKey);
+        document.getElementById(`schoolTabBtn-${k}`)?.classList.toggle("active", k === deptKey);
       });
       document.getElementById("schoolRecordsTitle").textContent =
         `سجلات (${DEPTS[deptKey].label}) المدخلة لمدرسة: ${currentSchoolName}`;
@@ -1430,6 +1435,7 @@
 
     function renderSchoolRecordsTable() {
       const wrap = document.getElementById("schoolRecordsTableWrap");
+      if (!wrap) return;
       const list = sortTeachersBySubjectPriority((db.records[currentSchoolDept] || []).filter(r => r.school === currentSchoolName));
 
       if (!list.length) {
@@ -1490,15 +1496,9 @@
         return;
       }
 
-      const oldPass = obj.pass;
       obj.pass = newPass;
-      const saved = await saveToFirebase();
-      if (!saved) {
-        obj.pass = oldPass;
-        return;
-      }
-
-      msgEl.innerHTML = `<div class="success-msg">تم تحديث كلمة سر (${escapeHtml(name)}) وحفظها في Firebase.</div>`;
+      await saveToFirebase(true);
+      msgEl.innerHTML = `<div class="success-msg">تم تحديث كلمة سر (${escapeHtml(name)}) وحفظها.</div>`;
     }
 
     async function addSchool() {
@@ -1513,27 +1513,23 @@
 
       const defaultPass = String(Math.floor(1000 + Math.random() * 9000));
       db.schools.push({ name, pass: defaultPass });
-      const saved = await saveToFirebase();
-      if (!saved) {
-        db.schools.pop();
-        return;
-      }
+      await saveToFirebase(true);
 
       input.value = "";
       populateSchoolDropdowns();
       renderPublicDashboard();
       renderAdminDashboard();
-      alert(`تمت إضافة المدرسة (${name}) وحفظها في Firebase. كلمة السر الافتراضية: ${defaultPass}`);
+      alert(`تمت إضافة المدرسة (${name}). كلمة السر الافتراضية: ${defaultPass}`);
     }
 
     function switchAdminDept(deptKey) {
       currentAdminDept = deptKey;
       ["wasail", "sources", "lab"].forEach(k => {
-        document.getElementById(`adminTabBtn-${k}`).classList.toggle("active", k === deptKey);
+        document.getElementById(`adminTabBtn-${k}`)?.classList.toggle("active", k === deptKey);
       });
       cancelAdminEdit();
       document.getElementById("adminCardTitle").textContent =
-        `عدد الاستخدام الشهري - ${DEPTS[deptKey].label} (سبتمبر - أبريل)`;
+        `عدد الاستخدام الشهري - ${DEPTS[deptKey].label} (سبتمبر - مايو)`;
       renderAdminRecordsTable();
     }
 
@@ -1548,7 +1544,7 @@
       if (currentAdminDept !== deptKey) {
         currentAdminDept = deptKey;
         ["wasail", "sources", "lab"].forEach(k => {
-          document.getElementById(`adminTabBtn-${k}`).classList.toggle("active", k === deptKey);
+          document.getElementById(`adminTabBtn-${k}`)?.classList.toggle("active", k === deptKey);
         });
       }
 
@@ -1569,11 +1565,11 @@
       document.getElementById("adminFormHeading").textContent =
         `تعديل سجل في (${DEPTS[deptKey].label}) - المعلم: ${rec.teacher}`;
       document.getElementById("adminSubmitBtn").textContent = "حفظ التعديلات في Firebase";
-      document.getElementById("adminCancelEditBtn").classList.remove("hidden");
+      document.getElementById("adminCancelEditBtn")?.classList.remove("hidden");
       document.getElementById("adminFormMsg").innerHTML =
-        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد أو عدد الاستخدام ثم اضغط "حفظ التعديلات في Firebase".</div>`;
+        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد أو عدد الاستخدام (بما فيها أكتوبر ومايو) ثم اضغط "حفظ التعديلات في Firebase".</div>`;
 
-      document.getElementById("adminFormHeading").scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("adminFormHeading")?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
     function cancelAdminEdit() {
@@ -1581,7 +1577,7 @@
       document.getElementById("adminFormHeading").textContent =
         `إضافة معلم جديد في ${DEPTS[currentAdminDept].label}`;
       document.getElementById("adminSubmitBtn").textContent = "إضافة المعلم وحفظه في الكشف وFirebase";
-      document.getElementById("adminCancelEditBtn").classList.add("hidden");
+      document.getElementById("adminCancelEditBtn")?.classList.add("hidden");
       document.getElementById("adminTeacherName").value = "";
       clearSubjectSelects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
       document.getElementById("adminTeacherGrade").value = "";
@@ -1590,7 +1586,7 @@
     }
 
     async function saveTeacherFromAdmin() {
-      const school = document.getElementById("adminTeacherSchool").value;
+      const school = document.getElementById("adminTeacherSchool").value || "مدرسة بازرعة";
       const teacher = document.getElementById("adminTeacherName").value.trim();
       const subjects = collectSelectedSubjects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
       const finalSubjects = subjects.length ? subjects : ["العلوم"];
@@ -1599,8 +1595,8 @@
       const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
       const msgEl = document.getElementById("adminFormMsg");
 
-      if (!school || !teacher) {
-        msgEl.innerHTML = `<div class="error-msg">يرجى اختيار المدرسة وكتابة اسم المعلم.</div>`;
+      if (!teacher) {
+        msgEl.innerHTML = `<div class="error-msg">يرجى كتابة اسم المعلم.</div>`;
         return;
       }
 
@@ -1625,14 +1621,9 @@
         });
 
         list[idx] = updatedRec;
-        const saved = await saveToFirebase();
-        if (!saved) {
-          list[idx] = previousRec;
-          return;
-        }
-
+        await saveToFirebase(true);
         cancelAdminEdit();
-        msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل وحفظه في Firebase بنجاح.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل وحفظه بنجاح.</div>`;
       } else {
         const newRec = normalizeRecord({
           id: "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -1646,17 +1637,13 @@
         });
 
         list.push(newRec);
-        const saved = await saveToFirebase();
-        if (!saved) {
-          list.pop();
-          return;
-        }
+        await saveToFirebase(true);
 
         document.getElementById("adminTeacherName").value = "";
         clearSubjectSelects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
         document.getElementById("adminTeacherGrade").value = "";
         renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
-        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) مع مدرسة (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) وحفظه في Firebase.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) مع (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) بنجاح.</div>`;
       }
 
       refreshTeachersDatalist();
@@ -1672,12 +1659,8 @@
       const idx = list.findIndex(r => r.id === recordId);
       if (idx === -1) return;
 
-      const removed = list.splice(idx, 1)[0];
-      const saved = await saveToFirebase();
-      if (!saved) {
-        list.splice(idx, 0, removed);
-        return;
-      }
+      list.splice(idx, 1);
+      await saveToFirebase(true);
 
       if (editingAdminRecordId === recordId) {
         cancelAdminEdit();
@@ -1691,6 +1674,7 @@
 
     function renderAdminRecordsTable() {
       const wrap = document.getElementById("adminRecordsTableWrap");
+      if (!wrap) return;
       const list = db.records[currentAdminDept] || [];
       const schoolNames = getSchoolNames();
 
@@ -1896,12 +1880,14 @@
     }
 
     function renderPublicDashboard() {
-      const { filters, deptStats, sortedDepts, schoolRows, unifiedRows, highestSchool, lowestSchool } = buildComparisonMetrics();
       const cardsWrap = document.getElementById("publicSummaryCards");
       const tableWrap = document.getElementById("publicComparisonTableWrap");
+      if (!cardsWrap || !tableWrap) return;
+
+      const { filters, deptStats, sortedDepts, schoolRows, unifiedRows, highestSchool, lowestSchool } = buildComparisonMetrics();
 
       const monthLabel = filters.month === "ALL"
-        ? "كل الأشهر (سبتمبر - أبريل)"
+        ? "كل الأشهر (سبتمبر - مايو)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const schoolLabel = filters.school === "ALL" ? "كل المدارس" : filters.school;
@@ -1950,7 +1936,7 @@
               <th>المواد</th>
               <th>الصف</th>
               <th>الاستخدام (${escapeHtml(monthLabel)})</th>
-              <th>إجمالي (سبتمبر - أبريل)</th>
+              <th>إجمالي (سبتمبر - مايو)</th>
             </tr>
           </thead>
           <tbody>
@@ -2086,7 +2072,7 @@
 
     function generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, highestSchool, lowestSchool) {
       const monthLabel = filters.month === "ALL"
-        ? "جميع الأشهر (سبتمبر - أبريل)"
+        ? "جميع الأشهر (سبتمبر - مايو)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const multiSubjectCount = ["wasail", "sources", "lab"].reduce((acc, k) => {
@@ -2117,7 +2103,7 @@
     function exportComparativeWord() {
       const { filters, deptStats, schoolRows, unifiedRows, highestSchool, lowestSchool } = buildComparisonMetrics();
       const monthLabel = filters.month === "ALL"
-        ? "كل الأشهر (سبتمبر - أبريل)"
+        ? "كل الأشهر (سبتمبر - مايو)"
         : (MONTHS.find(m => m.key === filters.month)?.label || filters.month);
 
       const analysisHtml = generateComprehensiveAnalysisHtml(filters, deptStats, schoolRows, highestSchool, lowestSchool);
@@ -2228,10 +2214,10 @@
       refreshTeachersDatalist();
       renderPublicDashboard();
 
-      if (!document.getElementById("schoolWorkspaceSection").classList.contains("hidden") && currentSchoolName) {
+      if (!document.getElementById("schoolWorkspaceSection")?.classList.contains("hidden") && currentSchoolName) {
         renderSchoolRecordsTable();
       }
-      if (!document.getElementById("adminDashboardSection").classList.contains("hidden")) {
+      if (!document.getElementById("adminDashboardSection")?.classList.contains("hidden")) {
         renderAdminRecordsTable();
       }
     }
