@@ -844,12 +844,34 @@
       }
     };
 
+    function normalizeArabicText(str) {
+      return String(str ?? "")
+        .trim()
+        .replace(/[إأآا]/g, "ا")
+        .replace(/ى/g, "ي")
+        .replace(/ة/g, "ه")
+        .replace(/ؤ/g, "و")
+        .replace(/ئ/g, "ي")
+        .replace(/\s+/g, " ")
+        .toLowerCase();
+    }
+
+    function normalizeSchoolName(name) {
+      const clean = String(name ?? "").trim();
+      if (!clean) return "";
+      const norm = normalizeArabicText(clean);
+      if (norm.includes("بازرعه") || norm.includes("بازرعة")) {
+        return "مدرسة بازرعة";
+      }
+      return clean;
+    }
+
     function getSubjectPriority(subjectName) {
-      const s = String(subjectName || "").trim();
-      if (s.includes("القرآن")) return 1;
-      if (s.includes("الإسلامية") || s.includes("اسلامية")) return 2;
-      if (s.includes("العربية") || s.includes("عربية")) return 3;
-      const idx = ALL_SUBJECTS.indexOf(s);
+      const s = normalizeArabicText(subjectName);
+      if (s.includes("القران")) return 1;
+      if (s.includes("الاسلاميه") || s.includes("اسلاميه")) return 2;
+      if (s.includes("العربيه") || s.includes("عربيه")) return 3;
+      const idx = ALL_SUBJECTS.findIndex(item => normalizeArabicText(item) === s);
       return idx >= 0 ? 4 + idx : 50;
     }
 
@@ -864,7 +886,8 @@
 
     function getSchoolLightColor(schoolName) {
       const names = getSchoolNames();
-      let idx = names.indexOf(schoolName);
+      const normTarget = normalizeArabicText(schoolName);
+      let idx = names.findIndex(n => normalizeArabicText(n) === normTarget);
       if (idx === -1) {
         let hash = 0;
         for (let i = 0; i < String(schoolName).length; i++) {
@@ -912,53 +935,118 @@
           if (clean) rawArr.push(clean);
         });
       }
-      const unique = [...new Set(rawArr)];
+      const canonicalMap = new Map();
+      rawArr.forEach(item => {
+        const matchedCanonical = ALL_SUBJECTS.find(c => normalizeArabicText(c) === normalizeArabicText(item));
+        const chosen = matchedCanonical || item;
+        const key = normalizeArabicText(chosen);
+        if (!canonicalMap.has(key)) {
+          canonicalMap.set(key, chosen);
+        }
+      });
+      const unique = [...canonicalMap.values()];
       unique.sort((a, b) => getSubjectPriority(a) - getSubjectPriority(b));
       return unique;
     }
 
-    function normalizeRecord(rec) {
+    function extractMonthValue(monthsObj, monthKey) {
+      if (!monthsObj || typeof monthsObj !== "object") return 0;
+      if (monthsObj[monthKey] !== undefined && monthsObj[monthKey] !== null) {
+        const v = Number(monthsObj[monthKey]);
+        if (Number.isFinite(v) && v >= 0) return Math.floor(v);
+      }
+      const aliasMap = {
+        sep: ["sep", "september", "سبتمبر", "ايلول"],
+        oct: ["oct", "october", "اكتوبر", "أكتوبر", "تشرين الاول"],
+        nov: ["nov", "november", "نوفمبر", "تشرين الثاني"],
+        dec: ["dec", "december", "ديسمبر", "كانون الاول"],
+        jan: ["jan", "january", "يناير", "كانون الثاني"],
+        feb: ["feb", "february", "فبراير", "شباط"],
+        mar: ["mar", "march", "مارس", "اذار"],
+        apr: ["apr", "april", "ابريل", "أبريل", "نيسان"],
+        may: ["may", "مايو", "ايار"]
+      };
+      const aliases = aliasMap[monthKey] || [monthKey];
+      for (const [k, rawVal] of Object.entries(monthsObj)) {
+        const normK = normalizeArabicText(k);
+        if (aliases.some(a => normalizeArabicText(a) === normK)) {
+          const num = Number(rawVal);
+          if (Number.isFinite(num) && num >= 0) return Math.floor(num);
+        }
+      }
+      return 0;
+    }
+
+    function normalizeRecord(rec, fallbackSchool = "مدرسة بازرعة") {
       const months = {};
       MONTHS.forEach(m => {
-        let rawVal = rec?.months?.[m.key];
-        if ((rawVal === undefined || rawVal === null) && m.key === "oct") {
-          rawVal = rec?.months?.["اكتوبر"] ?? rec?.months?.["أكتوبر"] ?? 0;
-        }
-        const val = Number(rawVal);
-        months[m.key] = Number.isFinite(val) && val >= 0 ? Math.floor(val) : 0;
+        months[m.key] = extractMonthValue(rec?.months, m.key);
       });
       const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
       const subjects = parseSubjectsList(rec);
       const subjectStr = subjects.length ? subjects.join("، ") : String(rec?.subject || "").trim();
-      const rawSchool = String(rec?.school || "").trim();
-      const normalizedSchool = rawSchool.includes("بازرعة") ? "مدرسة بازرعة" : rawSchool;
+      const rawSchool = String(rec?.school || rec?.schoolName || fallbackSchool || "").trim();
+      const normalizedSchool = normalizeSchoolName(rawSchool) || "مدرسة بازرعة";
       return {
         id: String(rec?.id || ("rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
         school: normalizedSchool,
-        teacher: String(rec?.teacher || "").trim(),
+        teacher: String(rec?.teacher || rec?.teacherName || rec?.name || "").trim(),
         subject: subjectStr,
         subjects,
-        grade: String(rec?.grade || "").trim(),
+        grade: String(rec?.grade || rec?.className || "").trim(),
         months,
         total
       };
+    }
+
+    function collectDeptRecordsFromRaw(rawList) {
+      if (!rawList) return [];
+      if (Array.isArray(rawList)) {
+        return rawList.filter(Boolean).map(r => normalizeRecord(r));
+      }
+      if (typeof rawList === "object") {
+        return Object.entries(rawList)
+          .filter(([, v]) => v && typeof v === "object")
+          .map(([k, v]) => normalizeRecord({ id: v.id || k, ...v }));
+      }
+      return [];
     }
 
     function normalizeData(raw) {
       const fallback = createDefaultData();
       if (!raw || typeof raw !== "object") return fallback;
 
+      const sourceRoot = (raw.siraSystem && typeof raw.siraSystem === "object")
+        ? raw.siraSystem
+        : raw;
+
       let schools = [];
-      if (Array.isArray(raw.schools) && raw.schools.length > 0) {
-        schools = raw.schools
+      if (Array.isArray(sourceRoot.schools) && sourceRoot.schools.length > 0) {
+        schools = sourceRoot.schools
           .map(s => {
             if (typeof s === "string") {
-              const clean = s.trim();
+              const clean = normalizeSchoolName(s);
               return clean ? { name: clean, pass: "1234" } : null;
             }
             if (s && typeof s === "object" && String(s.name || "").trim()) {
               return {
-                name: String(s.name).trim(),
+                name: normalizeSchoolName(s.name),
+                pass: String(s.pass || "1234").trim() || "1234"
+              };
+            }
+            return null;
+          })
+          .filter(Boolean);
+      } else if (sourceRoot.schools && typeof sourceRoot.schools === "object") {
+        schools = Object.values(sourceRoot.schools)
+          .map(s => {
+            if (typeof s === "string") {
+              const clean = normalizeSchoolName(s);
+              return clean ? { name: clean, pass: "1234" } : null;
+            }
+            if (s && typeof s === "object" && String(s.name || "").trim()) {
+              return {
+                name: normalizeSchoolName(s.name),
                 pass: String(s.pass || "1234").trim() || "1234"
               };
             }
@@ -967,18 +1055,14 @@
           .filter(Boolean);
       }
 
-      const bazarahOnly = schools.filter(s => s.name.includes("بازرعة"));
+      const bazarahOnly = schools.filter(s => normalizeArabicText(s.name).includes("بازرعه"));
       schools = bazarahOnly.length ? bazarahOnly : fallback.schools;
 
-      const records = { wasail: [], sources: [], lab: [] };
-      ["wasail", "sources", "lab"].forEach(deptKey => {
-        const list = raw.records?.[deptKey];
-        if (Array.isArray(list)) {
-          records[deptKey] = list.map(normalizeRecord);
-        } else if (list && typeof list === "object") {
-          records[deptKey] = Object.values(list).map(normalizeRecord);
-        }
-      });
+      const records = {
+        wasail: collectDeptRecordsFromRaw(sourceRoot.records?.wasail || sourceRoot.wasail),
+        sources: collectDeptRecordsFromRaw(sourceRoot.records?.sources || sourceRoot.sources),
+        lab: collectDeptRecordsFromRaw(sourceRoot.records?.lab || sourceRoot.lab)
+      };
 
       return { schools, records };
     }
@@ -1079,7 +1163,17 @@
           cache: "no-store"
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
-        const cloudData = await res.json();
+        let cloudData = await res.json();
+
+        if (cloudData === null) {
+          const rootRes = await fetch(`${FIREBASE_DB_URL}/.json?t=${Date.now()}`, { cache: "no-store" });
+          if (rootRes.ok) {
+            const rootJson = await rootRes.json();
+            if (rootJson && typeof rootJson === "object" && (rootJson.records || rootJson.wasail || rootJson.sources || rootJson.lab || rootJson.siraSystem)) {
+              cloudData = rootJson;
+            }
+          }
+        }
 
         if (cloudData === null) {
           db = createDefaultData();
@@ -1139,7 +1233,7 @@
       container.innerHTML = "";
 
       MONTHS.forEach(m => {
-        const val = Number(valuesObj[m.key] ?? 0);
+        const val = extractMonthValue(valuesObj, m.key);
         const row = document.createElement("div");
         row.className = "month-row";
         row.innerHTML = `
@@ -1182,7 +1276,8 @@
     }
 
     function getSchoolObj(name) {
-      return db.schools.find(s => s.name === name) || null;
+      const target = normalizeArabicText(name);
+      return db.schools.find(s => normalizeArabicText(s.name) === target) || null;
     }
 
     function getSchoolNames() {
@@ -1254,13 +1349,15 @@
 
     function populateUsageTeachers(searchQuery = "") {
       const deptKey = document.getElementById("usageDeptSelect")?.value || "wasail";
-      const schoolName = document.getElementById("usageSchoolSelect")?.value || "";
+      const schoolName = normalizeArabicText(document.getElementById("usageSchoolSelect")?.value || "");
       const teacherSel = document.getElementById("usageTeacherSelect");
       const usageInput = document.getElementById("usageCountInput");
       if (!teacherSel) return;
 
       const q = String(searchQuery || document.getElementById("usageTeacherSearchInput")?.value || "").trim().toLowerCase();
-      let matches = sortTeachersBySubjectPriority((db.records[deptKey] || []).filter(r => r.school === schoolName));
+      let matches = sortTeachersBySubjectPriority(
+        (db.records[deptKey] || []).filter(r => !schoolName || normalizeArabicText(r.school) === schoolName)
+      );
       if (q) {
         matches = matches.filter(r => r.teacher.toLowerCase().includes(q));
       }
@@ -1293,7 +1390,7 @@
       if (!usageInput) return;
 
       const rec = (db.records[deptKey] || []).find(r => r.id === recordId);
-      usageInput.value = rec ? Number(rec.months?.[monthKey] ?? 0) : 0;
+      usageInput.value = rec ? extractMonthValue(rec.months, monthKey) : 0;
     }
 
     async function saveQuickUsageCount() {
@@ -1436,7 +1533,10 @@
     function renderSchoolRecordsTable() {
       const wrap = document.getElementById("schoolRecordsTableWrap");
       if (!wrap) return;
-      const list = sortTeachersBySubjectPriority((db.records[currentSchoolDept] || []).filter(r => r.school === currentSchoolName));
+      const targetSchool = normalizeArabicText(currentSchoolName);
+      const list = sortTeachersBySubjectPriority(
+        (db.records[currentSchoolDept] || []).filter(r => normalizeArabicText(r.school) === targetSchool)
+      );
 
       if (!list.length) {
         wrap.innerHTML = `<p style="color:#64748b;margin:0;">لا توجد سجلات مدخلة لهذه المدرسة في هذا القسم حتى الآن.</p>`;
@@ -1467,7 +1567,7 @@
             <td><b>${escapeHtml(r.teacher)}</b></td>
             <td>${formatSubjectsBadges(r)}</td>
             <td>${escapeHtml(r.grade)}</td>
-            ${MONTHS.map(m => `<td>${r.months[m.key]}</td>`).join("")}
+            ${MONTHS.map(m => `<td>${extractMonthValue(r.months, m.key)}</td>`).join("")}
             <td class="total-cell">${r.total}</td>
             <td>${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
           </tr>
@@ -1503,7 +1603,7 @@
 
     async function addSchool() {
       const input = document.getElementById("newSchoolNameInput");
-      const name = input.value.trim();
+      const name = normalizeSchoolName(input.value);
       if (!name) return;
 
       if (getSchoolObj(name)) {
@@ -1586,7 +1686,7 @@
     }
 
     async function saveTeacherFromAdmin() {
-      const school = document.getElementById("adminTeacherSchool").value || "مدرسة بازرعة";
+      const school = normalizeSchoolName(document.getElementById("adminTeacherSchool").value) || "مدرسة بازرعة";
       const teacher = document.getElementById("adminTeacherName").value.trim();
       const subjects = collectSelectedSubjects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
       const finalSubjects = subjects.length ? subjects : ["العلوم"];
@@ -1678,7 +1778,7 @@
       const list = db.records[currentAdminDept] || [];
       const schoolNames = getSchoolNames();
 
-      const extraSchools = [...new Set(list.map(r => r.school).filter(s => s && !schoolNames.includes(s)))];
+      const extraSchools = [...new Set(list.map(r => r.school).filter(s => s && !schoolNames.some(sn => normalizeArabicText(sn) === normalizeArabicText(s))))];
       const orderedSchools = [...schoolNames, ...extraSchools];
 
       if (!orderedSchools.length) {
@@ -1689,7 +1789,8 @@
       let fullHtml = "";
 
       orderedSchools.forEach(schoolName => {
-        const schoolRecords = sortTeachersBySubjectPriority(list.filter(r => r.school === schoolName));
+        const targetSchool = normalizeArabicText(schoolName);
+        const schoolRecords = sortTeachersBySubjectPriority(list.filter(r => normalizeArabicText(r.school) === targetSchool));
         const schoolTotalUsage = schoolRecords.reduce((sum, r) => sum + r.total, 0);
 
         fullHtml += `
@@ -1728,7 +1829,7 @@
                 <td><b>${escapeHtml(r.teacher)}</b></td>
                 <td>${formatSubjectsBadges(r)}</td>
                 <td>${escapeHtml(r.grade)}</td>
-                ${MONTHS.map(m => `<td>${r.months[m.key]}</td>`).join("")}
+                ${MONTHS.map(m => `<td>${extractMonthValue(r.months, m.key)}</td>`).join("")}
                 <td class="total-cell">${r.total}</td>
                 <td>${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
                 <td style="white-space:nowrap;">
@@ -1751,17 +1852,22 @@
   <script>
     function recordMatchesSubject(record, targetSubject) {
       if (!targetSubject || targetSubject === "ALL") return true;
+      const normTarget = normalizeArabicText(targetSubject);
       const subs = parseSubjectsList(record);
-      return subs.includes(targetSubject) || record.subject === targetSubject;
+      if (subs.some(s => normalizeArabicText(s) === normTarget)) return true;
+      return normalizeArabicText(record.subject).includes(normTarget);
     }
 
     function getFilteredDeptRecords(deptKey, filters) {
       const list = db.records[deptKey] || [];
       const teacherQ = String(filters.teacherQuery || "").trim().toLowerCase();
+      const normSchoolFilter = normalizeArabicText(filters.school);
+      const normGradeFilter = normalizeArabicText(filters.grade);
+
       return list.filter(r => {
-        if (filters.school !== "ALL" && r.school !== filters.school) return false;
+        if (filters.school !== "ALL" && normalizeArabicText(r.school) !== normSchoolFilter) return false;
         if (!recordMatchesSubject(r, filters.subject)) return false;
-        if (filters.grade !== "ALL" && r.grade !== filters.grade) return false;
+        if (filters.grade !== "ALL" && normalizeArabicText(r.grade) !== normGradeFilter) return false;
         if (teacherQ && !String(r.teacher || "").toLowerCase().includes(teacherQ)) return false;
         return true;
       });
@@ -1769,9 +1875,9 @@
 
     function sumRecordByMonthFilter(record, monthFilter) {
       if (monthFilter === "ALL") {
-        return record.total;
+        return MONTHS.reduce((sum, m) => sum + extractMonthValue(record.months, m.key), 0);
       }
-      return Number(record.months?.[monthFilter] || 0);
+      return extractMonthValue(record.months, monthFilter);
     }
 
     function buildComparisonMetrics() {
@@ -1804,7 +1910,7 @@
 
       const schoolTotals = {};
       getSchoolNames().forEach(sName => {
-        if (filters.school !== "ALL" && filters.school !== sName) return;
+        if (filters.school !== "ALL" && normalizeArabicText(filters.school) !== normalizeArabicText(sName)) return;
         schoolTotals[sName] = {
           school: sName,
           wasail: 0,
@@ -1817,9 +1923,10 @@
 
       deptKeys.forEach(k => {
         getFilteredDeptRecords(k, filters).forEach(r => {
-          if (!schoolTotals[r.school]) {
-            schoolTotals[r.school] = {
-              school: r.school,
+          const canonicalSchool = normalizeSchoolName(r.school) || r.school;
+          if (!schoolTotals[canonicalSchool]) {
+            schoolTotals[canonicalSchool] = {
+              school: canonicalSchool,
               wasail: 0,
               sources: 0,
               lab: 0,
@@ -1828,9 +1935,9 @@
             };
           }
           const val = sumRecordByMonthFilter(r, filters.month);
-          schoolTotals[r.school][k] += val;
-          schoolTotals[r.school].grandTotal += val;
-          schoolTotals[r.school].recordsCount += 1;
+          schoolTotals[canonicalSchool][k] += val;
+          schoolTotals[canonicalSchool].grandTotal += val;
+          schoolTotals[canonicalSchool].recordsCount += 1;
         });
       });
 
@@ -1845,17 +1952,18 @@
       deptKeys.forEach(k => {
         getFilteredDeptRecords(k, filters).forEach(r => {
           const periodValue = sumRecordByMonthFilter(r, filters.month);
+          const yearlyTotal = MONTHS.reduce((sum, m) => sum + extractMonthValue(r.months, m.key), 0);
           unifiedRows.push({
             id: r.id,
             deptKey: k,
             deptLabel: DEPTS[k].label,
-            school: r.school,
+            school: normalizeSchoolName(r.school) || r.school,
             teacher: r.teacher,
             subject: r.subject,
             subjects: r.subjects,
             grade: r.grade,
             periodValue,
-            yearlyTotal: r.total
+            yearlyTotal
           });
         });
       });
@@ -2164,7 +2272,7 @@
             <td><b>${escapeHtml(r.teacher)}</b></td>
             <td>${escapeHtml(r.subject)}</td>
             <td>${escapeHtml(r.grade)}</td>
-            ${MONTHS.map(m => `<td>${r.months[m.key]}</td>`).join("")}
+            ${MONTHS.map(m => `<td>${extractMonthValue(r.months, m.key)}</td>`).join("")}
             <td><b>${r.total}</b></td>
             <td>${r.total >= MIN_YEARLY_QUOTA ? "مستوفٍ" : "متدني"}</td>
           </tr>
