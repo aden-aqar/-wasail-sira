@@ -342,6 +342,19 @@
       font-weight: bold;
       color: #1e3a8a;
     }
+    .stage-under-subject-box {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .stage-under-subject-box select {
+      margin-bottom: 0;
+      background: #ffffff;
+      font-weight: bold;
+      color: #92400e;
+    }
     .subject-group-header td {
       background: #dbeafe !important;
       color: #1e3a8a !important;
@@ -474,7 +487,7 @@
         <div class="two-col">
           <div>
             <label>الصف الدراسي</label>
-            <select id="pubGradeFilter" onchange="renderPublicDashboard()">
+            <select id="pubGradeFilter" onchange="syncGradeToStageAndRender()">
               <option value="ALL">كل الصفوف</option>
               <option value="الأول الأساسي">الأول الأساسي</option>
               <option value="الثاني الأساسي">الثاني الأساسي</option>
@@ -537,6 +550,25 @@
               <option value="ALL">كل الأشهر (سبتمبر - مايو)</option>
             </select>
           </div>
+        </div>
+
+        <div id="subjectStagesContainer" class="stage-under-subject-box">
+          <label id="subjectStagesLabel">🎓 المراحل الدراسية للمادة المختارة (من الأول إلى التاسع)</label>
+          <select id="pubStageFilter" onchange="syncStageToGradeAndRender()">
+            <option value="ALL">كل المراحل (الأول - التاسع)</option>
+            <option value="الأول الأساسي">الأول الأساسي</option>
+            <option value="الثاني الأساسي">الثاني الأساسي</option>
+            <option value="الثالث الأساسي">الثالث الأساسي</option>
+            <option value="الرابع الأساسي">الرابع الأساسي</option>
+            <option value="الخامس الأساسي">الخامس الأساسي</option>
+            <option value="السادس الأساسي">السادس الأساسي</option>
+            <option value="السابع الأساسي">السابع الأساسي</option>
+            <option value="الثامن الأساسي">الثامن الأساسي</option>
+            <option value="التاسع الأساسي">التاسع الأساسي</option>
+            <option value="الأول الثانوي">الأول الثانوي</option>
+            <option value="الثاني الثانوي">الثاني الثانوي</option>
+            <option value="الثالث الثانوي">الثالث الثانوي</option>
+          </select>
         </div>
 
         <div id="publicComparisonTableWrap"></div>
@@ -1130,7 +1162,6 @@
         lab: collectDeptRecordsFromRaw(sourceRoot.records?.lab || sourceRoot.lab)
       };
 
-      // إبقاء جميع المدارس المسجلة وأي مدرسة تظهر في السجلات دون حجب أي مدرسة
       const uniqueSchoolsMap = new Map();
       schools.forEach(s => {
         const key = normalizeArabicText(s.name);
@@ -1947,6 +1978,35 @@
     }
   </script>
   <script>
+    function syncStageToGradeAndRender() {
+      const stageSel = document.getElementById("pubStageFilter");
+      const gradeSel = document.getElementById("pubGradeFilter");
+      if (stageSel && gradeSel) {
+        gradeSel.value = stageSel.value;
+      }
+      renderPublicDashboard();
+    }
+
+    function syncGradeToStageAndRender() {
+      const stageSel = document.getElementById("pubStageFilter");
+      const gradeSel = document.getElementById("pubGradeFilter");
+      if (stageSel && gradeSel) {
+        stageSel.value = gradeSel.value;
+      }
+      renderPublicDashboard();
+    }
+
+    function updateSubjectStagesBanner() {
+      const subj = document.getElementById("pubSubjectFilter")?.value || "ALL";
+      const labelEl = document.getElementById("subjectStagesLabel");
+      if (!labelEl) return;
+      if (subj === "ALL") {
+        labelEl.textContent = "🎓 المراحل الدراسية للمواد (من الأول إلى التاسع الأساسي وما بعدها)";
+      } else {
+        labelEl.textContent = `🎓 المراحل الدراسية لمادة (${subj}) — اختر المرحلة لعرض نتائجها لجميع المدارس`;
+      }
+    }
+
     function recordMatchesSubject(record, targetSubject) {
       if (!targetSubject || targetSubject === "ALL") return true;
       if (isArtEducationSubject(targetSubject)) return false;
@@ -2048,12 +2108,16 @@
     }
 
     function buildComparisonMetrics() {
+      const stageVal = document.getElementById("pubStageFilter")?.value || "ALL";
+      const gradeVal = document.getElementById("pubGradeFilter")?.value || "ALL";
+      const effectiveGrade = stageVal !== "ALL" ? stageVal : gradeVal;
+
       const filters = {
         school: document.getElementById("pubSchoolFilter")?.value || "ALL",
         dept: document.getElementById("pubDeptFilter")?.value || "wasail",
         month: document.getElementById("pubMonthFilter")?.value || "ALL",
         subject: document.getElementById("pubSubjectFilter")?.value || "ALL",
-        grade: document.getElementById("pubGradeFilter")?.value || "ALL",
+        grade: effectiveGrade,
         teacherQuery: document.getElementById("pubTeacherSearchInput")?.value || ""
       };
 
@@ -2150,6 +2214,8 @@
     }
 
     function renderPublicDashboard() {
+      updateSubjectStagesBanner();
+
       const cardsWrap = document.getElementById("publicSummaryCards");
       const tableWrap = document.getElementById("publicComparisonTableWrap");
       if (!cardsWrap || !tableWrap) return;
@@ -2166,6 +2232,7 @@
 
       const schoolLabel = filters.school === "ALL" ? "جميع المدارس" : filters.school;
       const subjectLabel = filters.subject === "ALL" ? "جميع المواد" : filters.subject;
+      const stageLabel = filters.grade === "ALL" ? "جميع المراحل (الأول - التاسع)" : filters.grade;
 
       const topDept = sortedDepts[0];
       const lowDept = sortedDepts[sortedDepts.length - 1];
@@ -2198,8 +2265,8 @@
 
       let html = `
         <div class="banner-info">
-          الجدول العام لنتائج المدارس (دون خلط بيانات المعلمين) — النطاق: <b>${escapeHtml(schoolLabel)}</b> • المادة: <b>${escapeHtml(subjectLabel)}</b> • الأشهر المسجلة: <b>${escapeHtml(activeMonthsText)}</b>
-          <br><span style="font-weight:normal;color:#0f172a;">ملاحظة: لعرض سجلات معلمي أي مدرسة بالتفصيل وموادهم، اضغط على زر «فتح صفحة المدرسة» بجانب اسم المدرسة أو ادخل من «بوابة المدرسة».</span>
+          الجدول العام لنتائج المدارس (دون خلط بيانات المعلمين) — النطاق: <b>${escapeHtml(schoolLabel)}</b> • المادة: <b>${escapeHtml(subjectLabel)}</b> • المرحلة: <b>${escapeHtml(stageLabel)}</b> • الأشهر المسجلة: <b>${escapeHtml(activeMonthsText)}</b>
+          <br><span style="font-weight:normal;color:#0f172a;">ملاحظة: لعرض سجلات معلمي أي مدرسة بالتفصيل وموادهم، اضغط على زر «دخول صفحة المدرسة» بجانب اسم المدرسة أو ادخل من «بوابة المدرسة».</span>
         </div>
         <table>
           <thead>
@@ -2384,7 +2451,7 @@
       return `
         <div class="analysis-box">
           <h3>التحليل الشامل لبيانات الاستخدام والمقارنة بين المدارس</h3>
-          <p><b>نطاق التقرير:</b> الأشهر المسجل لها استخدام (${escapeHtml(activeMonthsText)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
+          <p><b>نطاق التقرير:</b> الأشهر المسجل لها استخدام (${escapeHtml(activeMonthsText)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، المرحلة/الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
           <p><b>توزيع الاستخدام حسب الأقسام:</b> بلغ إجمالي استخدام الوسائل التعليمية (<b>${deptStats.wasail.totalSessions}</b>)، ومصادر التعلم (<b>${deptStats.sources.totalSessions}</b>)، والمختبر المدرسي (<b>${deptStats.lab.totalSessions}</b>)، منها (<b>${lab4To9Total}</b>) في صفوف الرابع إلى التاسع الأساسي.</p>
           <p><b>الترتيب والمقارنة بين المدارس:</b> جاءت المدارس الأعلى استخداماً وفق الترتيب التنازلي: <b>${escapeHtml(top3SchoolsText)}</b>. وتُعد (${highestSchool ? escapeHtml(highestSchool.school) : "لا يوجد"}) الأعلى استخداماً، بينما تُعد (${lowestSchool ? escapeHtml(lowestSchool.school) : "لا يوجد"}) الأقل استخداماً ضمن الفلاتر المختارة.</p>
           <p><b>فصل بيانات المدارس:</b> يعرض الجدول العام إجمالي نتائج كل مدرسة مستقلةً في (الوسائل، المصادر، المختبر)، بينما تُعرض تفاصيل معلمي كل مدرسة داخل صفحتها الخاصة فقط دون خلط، مع رصد (<b>${multiSubjectCount}</b>) سجلاً لمعلمين يدرّسون أكثر من مادة.</p>
