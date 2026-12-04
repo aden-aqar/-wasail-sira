@@ -391,9 +391,8 @@
     }
     .subject-pill {
       display: inline-block;
-      background: #e0f2fe;
-      color: #075985;
-      border: 1px solid #bae6fd;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
       border-radius: 6px;
       padding: 2px 7px;
       margin: 1px 2px;
@@ -815,6 +814,30 @@
       "التربية البدنية"
     ];
 
+    const SUBJECT_LIGHT_COLORS = {
+      "القرآن الكريم": "#dcfce7",
+      "التربية الإسلامية": "#fef9c3",
+      "اللغة العربية": "#e0f2fe",
+      "الرياضيات": "#fce7f3",
+      "العلوم": "#ede9fe",
+      "الاجتماعيات": "#ffedd5",
+      "اللغة الإنجليزية": "#ccfbf1",
+      "الحاسوب": "#e0e7ff",
+      "التربية البدنية": "#fef3c7"
+    };
+
+    const FALLBACK_SUBJECT_COLORS = [
+      "#dcfce7",
+      "#fef9c3",
+      "#e0f2fe",
+      "#fce7f3",
+      "#ede9fe",
+      "#ffedd5",
+      "#ccfbf1",
+      "#e0e7ff",
+      "#fef3c7"
+    ];
+
     const LAB_GRADES_4_TO_9 = [
       "الرابع الأساسي",
       "الخامس الأساسي",
@@ -870,6 +893,30 @@
     function isArtEducationSubject(subjectName) {
       const n = normalizeArabicText(subjectName);
       return n.includes("الفنيه") || n.includes("فنيه");
+    }
+
+    function getSubjectLightColor(subjectName) {
+      const norm = normalizeArabicText(subjectName);
+      for (const [subj, color] of Object.entries(SUBJECT_LIGHT_COLORS)) {
+        if (normalizeArabicText(subj) === norm) {
+          return color;
+        }
+      }
+      if (norm.includes("القران")) return "#dcfce7";
+      if (norm.includes("الاسلاميه") || norm.includes("اسلاميه")) return "#fef9c3";
+      if (norm.includes("العربيه") || norm.includes("عربيه")) return "#e0f2fe";
+      if (norm.includes("الرياضيات")) return "#fce7f3";
+      if (norm.includes("العلوم")) return "#ede9fe";
+      if (norm.includes("الاجتماعيات")) return "#ffedd5";
+      if (norm.includes("الانجليزيه") || norm.includes("انجليزيه")) return "#ccfbf1";
+      if (norm.includes("الحاسوب")) return "#e0e7ff";
+      if (norm.includes("البدنيه") || norm.includes("بدنيه")) return "#fef3c7";
+
+      let hash = 0;
+      for (let i = 0; i < norm.length; i++) {
+        hash = (hash + norm.charCodeAt(i)) % FALLBACK_SUBJECT_COLORS.length;
+      }
+      return FALLBACK_SUBJECT_COLORS[hash];
     }
 
     function normalizeSchoolName(name) {
@@ -1111,7 +1158,10 @@
     function formatSubjectsBadges(rec) {
       const subs = parseSubjectsList(rec);
       if (!subs.length) return "-";
-      return subs.map(s => `<span class="subject-pill">${escapeHtml(s)}</span>`).join(" ");
+      return subs.map(s => {
+        const bg = getSubjectLightColor(s);
+        return `<span class="subject-pill" style="background-color:${bg};">${escapeHtml(s)}</span>`;
+      }).join(" ");
     }
 
     function getAllTeacherNames() {
@@ -1580,15 +1630,16 @@
 
       list.forEach((r, idx) => {
         const isOk = r.total >= MIN_YEARLY_QUOTA;
+        const subjBg = getSubjectLightColor(r.subject);
         html += `
-          <tr>
-            <td>${idx + 1}</td>
-            <td><b>${escapeHtml(r.teacher)}</b></td>
-            <td>${formatSubjectsBadges(r)}</td>
-            <td>${escapeHtml(r.grade)}</td>
-            ${MONTHS.map(m => `<td>${extractMonthValue(r.months, m.key)}</td>`).join("")}
+          <tr style="background-color:${subjBg};">
+            <td style="background-color:${subjBg};">${idx + 1}</td>
+            <td style="background-color:${subjBg};"><b>${escapeHtml(r.teacher)}</b></td>
+            <td style="background-color:${subjBg};">${formatSubjectsBadges(r)}</td>
+            <td style="background-color:${subjBg};">${escapeHtml(r.grade)}</td>
+            ${MONTHS.map(m => `<td style="background-color:${subjBg};">${extractMonthValue(r.months, m.key)}</td>`).join("")}
             <td class="total-cell">${r.total}</td>
-            <td>${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
+            <td style="background-color:${subjBg};">${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
           </tr>
         `;
       });
@@ -1842,16 +1893,17 @@
 
           schoolRecords.forEach((r, idx) => {
             const isOk = r.total >= MIN_YEARLY_QUOTA;
+            const subjBg = getSubjectLightColor(r.subject);
             fullHtml += `
-              <tr>
-                <td>${idx + 1}</td>
-                <td><b>${escapeHtml(r.teacher)}</b></td>
-                <td>${formatSubjectsBadges(r)}</td>
-                <td>${escapeHtml(r.grade)}</td>
-                ${MONTHS.map(m => `<td>${extractMonthValue(r.months, m.key)}</td>`).join("")}
+              <tr style="background-color:${subjBg};">
+                <td style="background-color:${subjBg};">${idx + 1}</td>
+                <td style="background-color:${subjBg};"><b>${escapeHtml(r.teacher)}</b></td>
+                <td style="background-color:${subjBg};">${formatSubjectsBadges(r)}</td>
+                <td style="background-color:${subjBg};">${escapeHtml(r.grade)}</td>
+                ${MONTHS.map(m => `<td style="background-color:${subjBg};">${extractMonthValue(r.months, m.key)}</td>`).join("")}
                 <td class="total-cell">${r.total}</td>
-                <td>${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
-                <td style="white-space:nowrap;">
+                <td style="background-color:${subjBg};">${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
+                <td style="background-color:${subjBg};white-space:nowrap;">
                   <button type="button" class="btn-warn" style="width:auto;margin:0 2px;padding:5px 9px;font-size:12px;" onclick="startEditAdminRecord('${currentAdminDept}', '${escapeHtml(r.id)}')">✏️ تعديل</button>
                   <button type="button" class="btn-danger" style="width:auto;margin:0 2px;padding:5px 9px;font-size:12px;" onclick="deleteAdminRecord('${currentAdminDept}', '${escapeHtml(r.id)}')">حذف</button>
                 </td>
@@ -1871,6 +1923,7 @@
   <script>
     function recordMatchesSubject(record, targetSubject) {
       if (!targetSubject || targetSubject === "ALL") return true;
+      if (isArtEducationSubject(targetSubject)) return false;
       const normTarget = normalizeArabicText(targetSubject);
       const subs = parseSubjectsList(record);
       if (subs.some(s => normalizeArabicText(s) === normTarget)) return true;
@@ -1935,6 +1988,7 @@
         if (!groupsMap.has(key)) {
           groupsMap.set(key, {
             subjectName: item.primarySubject,
+            subjectColor: getSubjectLightColor(item.primarySubject),
             priority: getSubjectPriority(item.primarySubject),
             teachers: []
           });
@@ -2123,13 +2177,13 @@
         subjectGroups.forEach(group => {
           html += `
             <tr class="subject-group-header">
-              <td colspan="7">📘 مادة: ${escapeHtml(group.subjectName)} (عدد المعلمين: ${group.teachers.length})</td>
+              <td colspan="7" style="background-color:${group.subjectColor} !important;color:#0f172a !important;">📘 مادة: ${escapeHtml(group.subjectName)} (عدد المعلمين: ${group.teachers.length})</td>
             </tr>
           `;
 
           group.teachers.forEach(row => {
             serial += 1;
-            const bgColor = getSchoolLightColor(row.school);
+            const bgColor = group.subjectColor;
             html += `
               <tr style="background-color:${bgColor};">
                 <td style="background-color:${bgColor};"><b>${serial}</b></td>
@@ -2274,7 +2328,7 @@
           <p><b>نطاق التقرير:</b> القسم (${escapeHtml(DEPTS[filters.dept]?.short || "الوسائل")})، الفترة الزمنية (${escapeHtml(monthLabel)})، المدرسة (${escapeHtml(filters.school === "ALL" ? "جميع المدارس" : filters.school)})، المادة (${escapeHtml(filters.subject === "ALL" ? "جميع المواد" : filters.subject)})، الصف (${escapeHtml(filters.grade === "ALL" ? "جميع الصفوف" : filters.grade)}).</p>
           <p><b>توزيع الاستخدام حسب الأقسام:</b> بلغ إجمالي استخدام الوسائل التعليمية (<b>${deptStats.wasail.totalSessions}</b>)، ومصادر التعلم (<b>${deptStats.sources.totalSessions}</b>)، والمختبر المدرسي (<b>${deptStats.lab.totalSessions}</b>)، منها (<b>${lab4To9Total}</b>) في صفوف الرابع إلى التاسع الأساسي.</p>
           <p><b>الترتيب والمقارنة بين المدارس:</b> جاءت المدارس الأعلى استخداماً وفق الترتيب التنازلي: <b>${escapeHtml(top3SchoolsText)}</b>. وتُعد (${highestSchool ? escapeHtml(highestSchool.school) : "لا يوجد"}) الأعلى استخداماً، بينما تُعد (${lowestSchool ? escapeHtml(lowestSchool.school) : "لا يوجد"}) الأقل استخداماً ضمن الفلاتر المختارة.</p>
-          <p><b>المعلمون متعددو المواد وأولوية المواد:</b> رُتبت الكشوف بحيث يتصدرها معلمو القرآن الكريم ثم التربية الإسلامية ثم اللغة العربية وفق الترتيب المسجل للمواد، مع عرض معلمي كل مادة تحتها ورصد (<b>${multiSubjectCount}</b>) سجلاً لمعلمين يدرّسون أكثر من مادة.</p>
+          <p><b>المعلمون متعددو المواد وأولوية المواد:</b> رُتبت الكشوف حسب الترتيب المسجل للمواد مع عرض معلمي كل مادة تحتها بلون فاتح مميز لكل مادة ورصد (<b>${multiSubjectCount}</b>) سجلاً لمعلمين يدرّسون أكثر من مادة.</p>
         </div>
       `;
     }
@@ -2291,15 +2345,14 @@
       let serial = 0;
       const rowsHtml = subjectGroups.map(group => {
         const groupHeader = `
-          <tr style="background-color:#dbeafe;">
-            <td colspan="7" style="text-align:right;font-weight:bold;color:#1e3a8a;">📘 مادة: ${escapeHtml(group.subjectName)}</td>
+          <tr style="background-color:${group.subjectColor};">
+            <td colspan="7" style="text-align:right;font-weight:bold;color:#0f172a;">📘 مادة: ${escapeHtml(group.subjectName)}</td>
           </tr>
         `;
         const teachersHtml = group.teachers.map(r => {
           serial += 1;
-          const bg = getSchoolLightColor(r.school);
           return `
-            <tr style="background-color:${bg};">
+            <tr style="background-color:${group.subjectColor};">
               <td><b>${serial}</b></td>
               <td><b>${escapeHtml(r.school)}</b></td>
               <td><b>${escapeHtml(r.teacher)}</b></td>
@@ -2338,15 +2391,17 @@
 
     function exportDepartmentWord() {
       const deptKey = currentAdminDept;
-      const list = sortTeachersBySubjectPriority(db.records[deptKey] || []);
+      const list = sortTeachersBySubjectPriority(
+        (db.records[deptKey] || []).filter(r => !isArtEducationSubject(r.subject))
+      );
       const totalUsageAll = list.reduce((sum, r) => sum + r.total, 0);
       const avgUsage = list.length ? (totalUsageAll / list.length).toFixed(1) : "0.0";
       const compliantCount = list.filter(r => r.total >= MIN_YEARLY_QUOTA).length;
 
       const rowsHtml = list.map((r, idx) => {
-        const bg = getSchoolLightColor(r.school);
+        const subjBg = getSubjectLightColor(r.subject);
         return `
-          <tr style="background-color:${bg};">
+          <tr style="background-color:${subjBg};">
             <td>${idx + 1}</td>
             <td><b>${escapeHtml(r.school)}</b></td>
             <td><b>${escapeHtml(r.teacher)}</b></td>
@@ -2365,7 +2420,7 @@
           <h3>تحليل أداء الكشف الحالي</h3>
           <p><b>إجمالي السجلات:</b> ${list.length} | <b>إجمالي عدد الاستخدام:</b> ${totalUsageAll} | <b>المتوسط لكل سجل:</b> ${avgUsage}</p>
           <p><b>الالتزام بالحد المطلوب (≥ ${MIN_YEARLY_QUOTA}):</b> ${compliantCount} مستوفٍ من أصل ${list.length} سجلات.</p>
-          <p><b>ترتيب الكشف:</b> مرتب حسب أولوية المواد المسجلة مع عرض جميع المواد المضافة لكل معلم.</p>
+          <p><b>ترتيب الكشف:</b> مرتب حسب أولوية المواد المسجلة مع لون فاتح مميز لكل مادة وعرض جميع المواد المضافة لكل معلم.</p>
         </div>
         <table>
           <thead>
