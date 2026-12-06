@@ -627,7 +627,7 @@
           <h2 style="margin:0;color:#1e3a8a;font-size:18px;">لوحة تحكم الأدمن - إدارة المدارس والمعلمين ومرات الاستخدام</h2>
           <div class="header-actions">
             <button type="button" class="btn-secondary" onclick="toggleQuickUsagePanel()">📊 أيقونة تسجيل مرات الاستخدام</button>
-            <button type="button" class="btn-secondary" onclick="syncFromFirebase(true)">تحديث من Firebase</button>
+            <button type="button" class="btn-secondary" onclick="syncFromFirebase(true)">مزامنة فورية الآن</button>
             <button type="button" class="btn-danger" onclick="logoutAdmin()">خروج من الأدمن</button>
           </div>
         </div>
@@ -807,7 +807,7 @@
 
         <div id="adminFormMsg"></div>
         <div class="header-actions" style="margin-bottom:14px;">
-          <button type="button" id="adminSubmitBtn" class="btn-primary" onclick="saveTeacherFromAdmin()">إضافة المعلم وحفظه في الكشف وFirebase</button>
+          <button type="button" id="adminSubmitBtn" class="btn-primary" onclick="saveTeacherFromAdmin()">إضافة المعلم وحفظه فوراً</button>
           <button type="button" id="adminCancelEditBtn" class="btn-warn hidden" onclick="cancelAdminEdit()">إلغاء وضع التعديل</button>
         </div>
 
@@ -825,6 +825,7 @@
     const MIN_MONTHLY_QUOTA = 4;
     const MIN_YEARLY_QUOTA = 32;
     const MAX_SUBJECTS_PER_TEACHER = 3;
+    const AUTO_SYNC_INTERVAL_MS = 25000;
     const LOCAL_BACKUP_KEY = "siraSystem_local_backup_v1";
     const PENDING_SYNC_KEY = "siraSystem_pending_sync_v1";
 
@@ -1051,6 +1052,7 @@
     let currentAdminDept = "wasail";
     let editingAdminRecordId = null;
     let isSyncingToCloud = false;
+    let isFetchingFromCloud = false;
 
     function setDbStatus(text, isError = false) {
       const el = document.getElementById("dbStatusBadge");
@@ -1236,11 +1238,12 @@
       return subjectSet.size;
     }
 
-    // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في (نفس المادة) لنفس المعلم والمدرسة والقسم
-    // ويسمح بإضافة مادة أخرى (بحد أقصى 3 مواد) طالما لم يُسجَّل لنفس المادة في نفس الشهر من قبل
-    function findConflictingUsedMonthsInSameSubject(deptKey, schoolName, teacherName, subjectsList, newMonthsObj, ignoreRecordId = null, existingRecord = null) {
+    // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في (نفس المادة + نفس الصف) لنفس المعلم والمدرسة والقسم
+    // ويسمح بتسجيل استخدام في نفس الشهر ونفس المادة إذا اختلف الصف الدراسي (مثلاً: رابع وخامس في العلوم)
+    function findConflictingUsedMonthsInSameSubjectAndGrade(deptKey, schoolName, teacherName, gradeName, subjectsList, newMonthsObj, ignoreRecordId = null, existingRecord = null) {
       const targetSchool = normalizeArabicText(schoolName);
       const targetTeacher = normalizeArabicText(teacherName);
+      const targetGrade = normalizeArabicText(gradeName);
       const normCandidateSubjects = new Set((subjectsList || []).map(s => normalizeArabicText(s)));
       const list = db.records[deptKey] || [];
       const conflicts = [];
@@ -1254,10 +1257,14 @@
           return;
         }
 
-        // فحص السجلات الأخرى لنفس المعلم والمدرسة والقسم التي تشترك في (نفس المادة) ولها استخدام (> 0) في هذا الشهر
-        const conflictInOtherSameSubjectRec = list.some(r => {
+        // فحص السجلات الأخرى لنفس المعلم والمدرسة والقسم التي تشترك في (نفس المادة + نفس الصف) ولها استخدام (> 0) في هذا الشهر
+        const conflictInOtherRec = list.some(r => {
           if (ignoreRecordId && r.id === ignoreRecordId) return false;
-          if (normalizeArabicText(r.school) !== targetSchool || normalizeArabicText(r.teacher) !== targetTeacher) {
+          if (
+            normalizeArabicText(r.school) !== targetSchool ||
+            normalizeArabicText(r.teacher) !== targetTeacher ||
+            normalizeArabicText(r.grade) !== targetGrade
+          ) {
             return false;
           }
           const recSubjects = parseSubjectsList(r).map(s => normalizeArabicText(s));
@@ -1265,15 +1272,17 @@
           return sharesSubject && extractMonthValue(r.months, m.key) > 0;
         });
 
-        // في وضع التعديل: إذا كان الشهر مسجلاً له استخدام سابق في نفس المادة وتمت محاولة تغيير قيمته خارج وضع التعديل المعتاد
+        // في وضع التعديل لنفس الصف والمادة: إذا كان الشهر مسجلاً له استخدام سابق وتمت محاولة تغيير قيمته خارج وضع التعديل المعتاد
         const existingSubjects = existingRecord ? parseSubjectsList(existingRecord).map(s => normalizeArabicText(s)) : [];
         const sharesExistingSubject = existingSubjects.some(sub => normCandidateSubjects.has(sub));
+        const sameGradeAsExisting = existingRecord && normalizeArabicText(existingRecord.grade) === targetGrade;
         const conflictInSameRec = existingRecord &&
           sharesExistingSubject &&
+          sameGradeAsExisting &&
           extractMonthValue(existingRecord.months, m.key) > 0 &&
           extractMonthValue(existingRecord.months, m.key) !== enteredVal;
 
-        if (conflictInOtherSameSubjectRec || conflictInSameRec) {
+        if (conflictInOtherRec || conflictInSameRec) {
           conflicts.push(m.label);
         }
       });
@@ -1384,7 +1393,13 @@
     }
 
     async function syncFromFirebase(showAlert = false) {
-      setDbStatus("⏳ مزامنة سريعة مع Firebase...");
+      if (isFetchingFromCloud && !showAlert) return;
+      isFetchingFromCloud = true;
+
+      if (showAlert) {
+        setDbStatus("⏳ مزامنة فورية مع Firebase...");
+      }
+
       const localBackup = loadLocalBackup();
       const pendingSync = hasPendingSync();
 
@@ -1430,35 +1445,36 @@
           }
         }
 
-        setDbStatus("☁️ متصل بـ Firebase • البيانات متزامنة");
+        setDbStatus("☁️ متصل تلقائياً بـ Firebase • البيانات متزامنة");
         refreshAllViews();
         if (showAlert) {
           alert("تم تحديث ومزامنة البيانات بنجاح.");
         }
       } catch (err) {
-        console.warn("Firebase Read slow/offline:", err);
+        console.warn("Firebase Auto-Sync slow/offline:", err);
         if (!db) db = localBackup || createDefaultData();
-        setDbStatus("⚡ وضع سريع (ضعف نت) • محفوظ محلياً وجاري المزامنة", true);
+        setDbStatus("⚡ مزامنة تلقائية في الخلفية (وضع سريع)", true);
         refreshAllViews();
         if (showAlert) {
           alert("الاتصال بطيء حالياً، تم عرض البيانات المحفوظة محلياً وستستمر المزامنة تلقائياً.");
         }
+      } finally {
+        isFetchingFromCloud = false;
       }
     }
 
-    // حفظ فوري محلياً + إرسال غير معطِّل في الخلفية لسرعة الاستجابة حتى في ضعف الإنترنت
     async function saveToFirebase(silent = false) {
       saveLocalBackup();
       setPendingSync(true);
 
       if (isSyncingToCloud) {
-        setDbStatus("⚡ تم الحفظ محلياً • بانتظار إرسال التحديث التالي...");
+        setDbStatus("⚡ تم الحفظ محلياً • جاري إرسال التحديث...");
         return true;
       }
 
       isSyncingToCloud = true;
       if (!silent) {
-        setDbStatus("⚡ حفظ محلي فوري + إرسال لـ Firebase...");
+        setDbStatus("⚡ حفظ فوري + مزامنة تلقائية مع Firebase...");
       }
 
       try {
@@ -1469,16 +1485,16 @@
         }, 5000);
         if (!res.ok) throw new Error("HTTP " + res.status);
         setPendingSync(false);
-        setDbStatus("☁️ متصل بـ Firebase • تم الحفظ سحابياً ومحلياً");
+        setDbStatus("☁️ متصل تلقائياً بـ Firebase • تم الحفظ سحابياً ومحلياً");
         return true;
       } catch (err) {
-        console.warn("Firebase Write queued due to weak network:", err);
-        setDbStatus("⚡ تم الحفظ فوراً في الجهاز (ضعف نت) • سيتم الإرسال تلقائياً", true);
+        console.warn("Firebase Write queued for auto-sync:", err);
+        setDbStatus("⚡ تم الحفظ فوراً في الجهاز • سيتم الرفع تلقائياً", true);
         setTimeout(() => {
           if (hasPendingSync() && navigator.onLine !== false) {
             saveToFirebase(true);
           }
-        }, 6000);
+        }, 5000);
         return false;
       } finally {
         isSyncingToCloud = false;
@@ -1679,9 +1695,9 @@
       const prevMonthVal = extractMonthValue(oldRec.months, monthKey);
       const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
 
-      // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في نفس المادة، والاكتفاء بالتعديل عبر زر التعديل
+      // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في نفس المادة ونفس الصف، والاكتفاء بالتعديل عبر زر التعديل
       if (prevMonthVal > 0 && countVal !== prevMonthVal) {
-        msgEl.innerHTML = `<div class="error-msg">شهر (${escapeHtml(monthLabel)}) مسجل له استخدام سابق (${prevMonthVal}) للمعلم (${escapeHtml(oldRec.teacher)}) في مادة (${escapeHtml(oldRec.subject)}). يُمنع إضافة استخدام جديد في نفس المادة لنفس الشهر، ويُكتفى بالتعديل عبر زر «✏️ تعديل».</div>`;
+        msgEl.innerHTML = `<div class="error-msg">شهر (${escapeHtml(monthLabel)}) مسجل له استخدام سابق (${prevMonthVal}) للمعلم (${escapeHtml(oldRec.teacher)}) في مادة (${escapeHtml(oldRec.subject)}) للصف (${escapeHtml(oldRec.grade)}). يُمنع إضافة استخدام جديد في نفس الشهر والمادة والصف، ويُكتفى بالتعديل عبر زر «✏️ تعديل».</div>`;
         return;
       }
 
@@ -1696,7 +1712,7 @@
       list[idx] = updatedRec;
       saveToFirebase(true);
 
-      msgEl.innerHTML = `<div class="success-msg">تم حفظ (${countVal}) مرات استخدام لشهر (${monthLabel}) للمعلم (${escapeHtml(updatedRec.teacher)}) في (${escapeHtml(updatedRec.subject)}) بقسم (${DEPTS[deptKey].short}) فوراً.</div>`;
+      msgEl.innerHTML = `<div class="success-msg">تم حفظ (${countVal}) مرات استخدام لشهر (${monthLabel}) للمعلم (${escapeHtml(updatedRec.teacher)}) في (${escapeHtml(updatedRec.subject)} - ${escapeHtml(updatedRec.grade)}) بقسم (${DEPTS[deptKey].short}) فوراً.</div>`;
 
       if (currentAdminDept !== deptKey) {
         currentAdminDept = deptKey;
@@ -1949,7 +1965,7 @@
       document.getElementById("adminSubmitBtn").textContent = "حفظ التعديلات فوراً";
       document.getElementById("adminCancelEditBtn")?.classList.remove("hidden");
       document.getElementById("adminFormMsg").innerHTML =
-        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد (بحد أقصى 3 مواد) أو عدد الاستخدام ثم اضغط "حفظ التعديلات فوراً".</div>`;
+        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد (بحد أقصى 3 مواد) أو الصف أو عدد الاستخدام ثم اضغط "حفظ التعديلات فوراً".</div>`;
 
       document.getElementById("adminFormHeading")?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -1987,7 +2003,6 @@
       }
       const list = db.records[currentAdminDept];
 
-      // التحقق من الحد الأقصى (3 مواد) للمعلم في نفس المدرسة والقسم
       const totalSubjectsCount = countTeacherSubjectsInDept(
         currentAdminDept,
         school,
@@ -2008,17 +2023,18 @@
         }
         const previousRec = list[idx];
 
-        const conflicts = findConflictingUsedMonthsInSameSubject(
+        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
           currentAdminDept,
           school,
           teacher,
+          grade,
           finalSubjects,
           months,
           editingAdminRecordId,
           previousRec
         );
         if (conflicts.length > 0) {
-          msgEl.innerHTML = `<div class="error-msg">يوجد استخدام مسجل مسبقاً للمعلم (${escapeHtml(teacher)}) في نفس المادة خلال أشهر: (${escapeHtml(conflicts.join("، "))}). يُمنع إضافة استخدام جديد في نفس المادة لنفس الشهر، ويُكتفى بالتعديل.</div>`;
+          msgEl.innerHTML = `<div class="error-msg">يوجد استخدام مسجل مسبقاً للمعلم (${escapeHtml(teacher)}) في نفس المادة ولنفس الصف (${escapeHtml(grade)}) خلال أشهر: (${escapeHtml(conflicts.join("، "))}). يُمنع إضافة استخدام جديد في نفس المادة والصف والشهر، ويُكتفى بالتعديل.</div>`;
           return;
         }
 
@@ -2038,17 +2054,18 @@
         cancelAdminEdit();
         msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل وحفظه فوراً.</div>`;
       } else {
-        const conflicts = findConflictingUsedMonthsInSameSubject(
+        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
           currentAdminDept,
           school,
           teacher,
+          grade,
           finalSubjects,
           months,
           null,
           null
         );
         if (conflicts.length > 0) {
-          msgEl.innerHTML = `<div class="error-msg">تم منع الإضافة: المعلم (${escapeHtml(teacher)}) مسجل له استخدام سابق في نفس المادة خلال أشهر: (${escapeHtml(conflicts.join("، "))}) ضمن (${DEPTS[currentAdminDept].short}). يُكتفى بالتعديل من زر «✏️ تعديل» (أو تسجيل مادة أخرى بحد أقصى 3 مواد).</div>`;
+          msgEl.innerHTML = `<div class="error-msg">تم منع الإضافة: المعلم (${escapeHtml(teacher)}) مسجل له استخدام سابق في نفس المادة ولنفس الصف (${escapeHtml(grade)}) خلال أشهر: (${escapeHtml(conflicts.join("، "))}) ضمن (${DEPTS[currentAdminDept].short}). يُكتفى بالتعديل من زر «✏️ تعديل» (أو التسجيل لصف مختلف أو مادة أخرى بحد أقصى 3 مواد).</div>`;
           return;
         }
 
@@ -2070,7 +2087,7 @@
         clearSubjectSelects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
         document.getElementById("adminTeacherGrade").value = "";
         renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
-        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) مع (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) وحفظه فوراً.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) للصف (${escapeHtml(grade)}) مع (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) وحفظه فوراً.</div>`;
       }
 
       refreshTeachersDatalist();
@@ -2779,6 +2796,18 @@
     window.addEventListener("online", () => {
       if (hasPendingSync()) {
         saveToFirebase(true);
+      } else {
+        syncFromFirebase(false);
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        if (hasPendingSync()) {
+          saveToFirebase(true);
+        } else {
+          syncFromFirebase(false);
+        }
       }
     });
 
@@ -2786,6 +2815,15 @@
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
       refreshAllViews();
       syncFromFirebase(false);
+
+      setInterval(() => {
+        if (document.hidden) return;
+        if (hasPendingSync()) {
+          saveToFirebase(true);
+        } else {
+          syncFromFirebase(false);
+        }
+      }, AUTO_SYNC_INTERVAL_MS);
     });
   </script>
 </body>
