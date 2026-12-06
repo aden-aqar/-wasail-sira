@@ -824,6 +824,9 @@
     const ADMIN_PASS = "20252026";
     const MIN_MONTHLY_QUOTA = 4;
     const MIN_YEARLY_QUOTA = 32;
+    const MAX_SUBJECTS_PER_TEACHER = 3;
+    const LOCAL_BACKUP_KEY = "siraSystem_local_backup_v1";
+    const PENDING_SYNC_KEY = "siraSystem_pending_sync_v1";
 
     const MONTHS = [
       { key: "sep", label: "سبتمبر" },
@@ -1009,11 +1012,45 @@
       };
     }
 
-    let db = createDefaultData();
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(db));
+      } catch (e) {
+        console.warn("LocalStorage warning:", e);
+      }
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(LOCAL_BACKUP_KEY);
+        if (!raw) return null;
+        return normalizeData(JSON.parse(raw));
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setPendingSync(flag) {
+      try {
+        if (flag) localStorage.setItem(PENDING_SYNC_KEY, "1");
+        else localStorage.removeItem(PENDING_SYNC_KEY);
+      } catch (e) {}
+    }
+
+    function hasPendingSync() {
+      try {
+        return localStorage.getItem(PENDING_SYNC_KEY) === "1";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    let db = loadLocalBackup() || createDefaultData();
     let currentSchoolName = "";
     let currentSchoolDept = "wasail";
     let currentAdminDept = "wasail";
     let editingAdminRecordId = null;
+    let isSyncingToCloud = false;
 
     function setDbStatus(text, isError = false) {
       const el = document.getElementById("dbStatusBadge");
@@ -1045,7 +1082,7 @@
           canonicalMap.set(key, chosen);
         }
       });
-      const unique = [...canonicalMap.values()];
+      const unique = [...canonicalMap.values()].slice(0, MAX_SUBJECTS_PER_TEACHER);
       unique.sort((a, b) => getSubjectPriority(a) - getSubjectPriority(b));
       return unique;
     }
@@ -1182,11 +1219,73 @@
       return { schools: finalSchools, records };
     }
 
+    // فحص عدد المواد الإجمالي للمعلم في نفس المدرسة والقسم (بحد أقصى 3 مواد)
+    function countTeacherSubjectsInDept(deptKey, schoolName, teacherName, candidateSubjects, ignoreRecordId = null) {
+      const targetSchool = normalizeArabicText(schoolName);
+      const targetTeacher = normalizeArabicText(teacherName);
+      const subjectSet = new Set();
+
+      (db.records[deptKey] || []).forEach(r => {
+        if (ignoreRecordId && r.id === ignoreRecordId) return;
+        if (normalizeArabicText(r.school) === targetSchool && normalizeArabicText(r.teacher) === targetTeacher) {
+          parseSubjectsList(r).forEach(s => subjectSet.add(normalizeArabicText(s)));
+        }
+      });
+
+      (candidateSubjects || []).forEach(s => subjectSet.add(normalizeArabicText(s)));
+      return subjectSet.size;
+    }
+
+    // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في (نفس المادة) لنفس المعلم والمدرسة والقسم
+    // ويسمح بإضافة مادة أخرى (بحد أقصى 3 مواد) طالما لم يُسجَّل لنفس المادة في نفس الشهر من قبل
+    function findConflictingUsedMonthsInSameSubject(deptKey, schoolName, teacherName, subjectsList, newMonthsObj, ignoreRecordId = null, existingRecord = null) {
+      const targetSchool = normalizeArabicText(schoolName);
+      const targetTeacher = normalizeArabicText(teacherName);
+      const normCandidateSubjects = new Set((subjectsList || []).map(s => normalizeArabicText(s)));
+      const list = db.records[deptKey] || [];
+      const conflicts = [];
+
+      MONTHS.forEach(m => {
+        const enteredVal = extractMonthValue(newMonthsObj, m.key);
+        if (enteredVal <= 0) return;
+
+        // في وضع التعديل: إذا كانت القيمة مطابقة للقيمة المسجلة مسبقاً في السجل نفسه فلا تعارض
+        if (ignoreRecordId && existingRecord && extractMonthValue(existingRecord.months, m.key) === enteredVal) {
+          return;
+        }
+
+        // فحص السجلات الأخرى لنفس المعلم والمدرسة والقسم التي تشترك في (نفس المادة) ولها استخدام (> 0) في هذا الشهر
+        const conflictInOtherSameSubjectRec = list.some(r => {
+          if (ignoreRecordId && r.id === ignoreRecordId) return false;
+          if (normalizeArabicText(r.school) !== targetSchool || normalizeArabicText(r.teacher) !== targetTeacher) {
+            return false;
+          }
+          const recSubjects = parseSubjectsList(r).map(s => normalizeArabicText(s));
+          const sharesSubject = recSubjects.some(sub => normCandidateSubjects.has(sub));
+          return sharesSubject && extractMonthValue(r.months, m.key) > 0;
+        });
+
+        // في وضع التعديل: إذا كان الشهر مسجلاً له استخدام سابق في نفس المادة وتمت محاولة تغيير قيمته خارج وضع التعديل المعتاد
+        const existingSubjects = existingRecord ? parseSubjectsList(existingRecord).map(s => normalizeArabicText(s)) : [];
+        const sharesExistingSubject = existingSubjects.some(sub => normCandidateSubjects.has(sub));
+        const conflictInSameRec = existingRecord &&
+          sharesExistingSubject &&
+          extractMonthValue(existingRecord.months, m.key) > 0 &&
+          extractMonthValue(existingRecord.months, m.key) !== enteredVal;
+
+        if (conflictInOtherSameSubjectRec || conflictInSameRec) {
+          conflicts.push(m.label);
+        }
+      });
+
+      return conflicts;
+    }
+
     function collectSelectedSubjects(s1Id, s2Id, s3Id) {
       const v1 = (document.getElementById(s1Id)?.value || "").trim();
       const v2 = (document.getElementById(s2Id)?.value || "").trim();
       const v3 = (document.getElementById(s3Id)?.value || "").trim();
-      const arr = [...new Set([v1, v2, v3].filter(s => s && !isArtEducationSubject(s)))];
+      const arr = [...new Set([v1, v2, v3].filter(s => s && !isArtEducationSubject(s)))].slice(0, MAX_SUBJECTS_PER_TEACHER);
       arr.sort((a, b) => getSubjectPriority(a) - getSubjectPriority(b));
       return arr;
     }
@@ -1274,17 +1373,32 @@
       populateUsageTeachers(q);
     }
 
-    async function syncFromFirebase(showAlert = false) {
-      setDbStatus("⏳ جاري مزامنة البيانات مع Firebase...");
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetch(`${FIREBASE_DB_URL}/siraSystem.json?t=${Date.now()}`, {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function syncFromFirebase(showAlert = false) {
+      setDbStatus("⏳ مزامنة سريعة مع Firebase...");
+      const localBackup = loadLocalBackup();
+      const pendingSync = hasPendingSync();
+
+      try {
+        const res = await fetchWithTimeout(`${FIREBASE_DB_URL}/siraSystem.json?t=${Date.now()}`, {
           cache: "no-store"
-        });
+        }, 4500);
         if (!res.ok) throw new Error("HTTP " + res.status);
         let cloudData = await res.json();
 
         if (cloudData === null) {
-          const rootRes = await fetch(`${FIREBASE_DB_URL}/.json?t=${Date.now()}`, { cache: "no-store" });
+          const rootRes = await fetchWithTimeout(`${FIREBASE_DB_URL}/.json?t=${Date.now()}`, {
+            cache: "no-store"
+          }, 4000);
           if (rootRes.ok) {
             const rootJson = await rootRes.json();
             if (rootJson && typeof rootJson === "object" && (rootJson.records || rootJson.wasail || rootJson.sources || rootJson.lab || rootJson.siraSystem)) {
@@ -1293,48 +1407,81 @@
           }
         }
 
-        if (cloudData === null) {
-          db = createDefaultData();
-          await saveToFirebase(true);
+        if (pendingSync && localBackup) {
+          db = localBackup;
+          saveLocalBackup();
+          saveToFirebase(true);
+        } else if (cloudData === null) {
+          db = localBackup || createDefaultData();
+          saveLocalBackup();
+          saveToFirebase(true);
         } else {
-          db = normalizeData(cloudData);
+          const normalizedCloud = normalizeData(cloudData);
+          const cloudCount = (normalizedCloud.records.wasail.length + normalizedCloud.records.sources.length + normalizedCloud.records.lab.length);
+          const localCount = localBackup ? (localBackup.records.wasail.length + localBackup.records.sources.length + localBackup.records.lab.length) : 0;
+
+          if (cloudCount === 0 && localCount > 0) {
+            db = localBackup;
+            saveLocalBackup();
+            saveToFirebase(true);
+          } else {
+            db = normalizedCloud;
+            saveLocalBackup();
+          }
         }
 
-        setDbStatus("☁️ متصل بـ Firebase Realtime Database • البيانات متزامنة");
+        setDbStatus("☁️ متصل بـ Firebase • البيانات متزامنة");
         refreshAllViews();
         if (showAlert) {
-          alert("تم تحديث ومزامنة البيانات بنجاح من Firebase.");
+          alert("تم تحديث ومزامنة البيانات بنجاح.");
         }
       } catch (err) {
-        console.error("Firebase Read Error:", err);
-        setDbStatus("⚠️ تعذر الاتصال بـ Firebase - عرض البيانات المحلية المتاحة", true);
+        console.warn("Firebase Read slow/offline:", err);
+        if (!db) db = localBackup || createDefaultData();
+        setDbStatus("⚡ وضع سريع (ضعف نت) • محفوظ محلياً وجاري المزامنة", true);
         refreshAllViews();
         if (showAlert) {
-          alert("تعذر جلب البيانات من Firebase حاليًا. تأكد من جعل القواعد (.read: true, .write: true) وضغط Publish.");
+          alert("الاتصال بطيء حالياً، تم عرض البيانات المحفوظة محلياً وستستمر المزامنة تلقائياً.");
         }
       }
     }
 
+    // حفظ فوري محلياً + إرسال غير معطِّل في الخلفية لسرعة الاستجابة حتى في ضعف الإنترنت
     async function saveToFirebase(silent = false) {
-      if (!silent) {
-        setDbStatus("💾 جاري حفظ التغييرات في Firebase...");
+      saveLocalBackup();
+      setPendingSync(true);
+
+      if (isSyncingToCloud) {
+        setDbStatus("⚡ تم الحفظ محلياً • بانتظار إرسال التحديث التالي...");
+        return true;
       }
+
+      isSyncingToCloud = true;
+      if (!silent) {
+        setDbStatus("⚡ حفظ محلي فوري + إرسال لـ Firebase...");
+      }
+
       try {
-        const res = await fetch(`${FIREBASE_DB_URL}/siraSystem.json`, {
+        const res = await fetchWithTimeout(`${FIREBASE_DB_URL}/siraSystem.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(db)
-        });
+        }, 5000);
         if (!res.ok) throw new Error("HTTP " + res.status);
-        setDbStatus("☁️ متصل بـ Firebase Realtime Database • تم الحفظ سحابياً");
+        setPendingSync(false);
+        setDbStatus("☁️ متصل بـ Firebase • تم الحفظ سحابياً ومحلياً");
         return true;
       } catch (err) {
-        console.error("Firebase Write Error:", err);
-        setDbStatus("⚠️ فشل الحفظ في Firebase - تم التحديث محلياً بالصفحة", true);
-        if (!silent) {
-          alert("تم تحديث البيانات في الصفحة الحالية، وتعذر الحفظ السحابي المباشر في Firebase الآن.");
-        }
+        console.warn("Firebase Write queued due to weak network:", err);
+        setDbStatus("⚡ تم الحفظ فوراً في الجهاز (ضعف نت) • سيتم الإرسال تلقائياً", true);
+        setTimeout(() => {
+          if (hasPendingSync() && navigator.onLine !== false) {
+            saveToFirebase(true);
+          }
+        }, 6000);
         return false;
+      } finally {
+        isSyncingToCloud = false;
       }
     }
 
@@ -1511,7 +1658,7 @@
       usageInput.value = rec ? extractMonthValue(rec.months, monthKey) : 0;
     }
 
-    async function saveQuickUsageCount() {
+    function saveQuickUsageCount() {
       const deptKey = document.getElementById("usageDeptSelect")?.value || "wasail";
       const recordId = document.getElementById("usageTeacherSelect")?.value || "";
       const monthKey = document.getElementById("usageMonthSelect")?.value || "sep";
@@ -1529,6 +1676,15 @@
       if (idx === -1) return;
 
       const oldRec = normalizeRecord(list[idx]);
+      const prevMonthVal = extractMonthValue(oldRec.months, monthKey);
+      const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
+
+      // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في نفس المادة، والاكتفاء بالتعديل عبر زر التعديل
+      if (prevMonthVal > 0 && countVal !== prevMonthVal) {
+        msgEl.innerHTML = `<div class="error-msg">شهر (${escapeHtml(monthLabel)}) مسجل له استخدام سابق (${prevMonthVal}) للمعلم (${escapeHtml(oldRec.teacher)}) في مادة (${escapeHtml(oldRec.subject)}). يُمنع إضافة استخدام جديد في نفس المادة لنفس الشهر، ويُكتفى بالتعديل عبر زر «✏️ تعديل».</div>`;
+        return;
+      }
+
       const updatedRec = normalizeRecord({
         ...oldRec,
         months: {
@@ -1538,10 +1694,9 @@
       });
 
       list[idx] = updatedRec;
-      await saveToFirebase(true);
+      saveToFirebase(true);
 
-      const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
-      msgEl.innerHTML = `<div class="success-msg">تم حفظ (${countVal}) مرات استخدام لشهر (${monthLabel}) للمعلم (${escapeHtml(updatedRec.teacher)}) في إطار (${escapeHtml(updatedRec.school)}) بقسم (${DEPTS[deptKey].short}).</div>`;
+      msgEl.innerHTML = `<div class="success-msg">تم حفظ (${countVal}) مرات استخدام لشهر (${monthLabel}) للمعلم (${escapeHtml(updatedRec.teacher)}) في (${escapeHtml(updatedRec.subject)}) بقسم (${DEPTS[deptKey].short}) فوراً.</div>`;
 
       if (currentAdminDept !== deptKey) {
         currentAdminDept = deptKey;
@@ -1712,7 +1867,7 @@
       document.getElementById("schoolPassMsg").innerHTML = "";
     }
 
-    async function updateSchoolPassword() {
+    function updateSchoolPassword() {
       const name = document.getElementById("manageSchoolPassSelect").value;
       const newPass = document.getElementById("manageSchoolPassInput").value.trim();
       const msgEl = document.getElementById("schoolPassMsg");
@@ -1724,11 +1879,11 @@
       }
 
       obj.pass = newPass;
-      await saveToFirebase(true);
-      msgEl.innerHTML = `<div class="success-msg">تم تحديث كلمة سر (${escapeHtml(name)}) وحفظها.</div>`;
+      saveToFirebase(true);
+      msgEl.innerHTML = `<div class="success-msg">تم تحديث كلمة سر (${escapeHtml(name)}) وحفظها فوراً.</div>`;
     }
 
-    async function addSchool() {
+    function addSchool() {
       const input = document.getElementById("newSchoolNameInput");
       const name = normalizeSchoolName(input.value);
       if (!name) return;
@@ -1740,7 +1895,7 @@
 
       const defaultPass = String(Math.floor(1000 + Math.random() * 9000));
       db.schools.push({ name, pass: defaultPass });
-      await saveToFirebase(true);
+      saveToFirebase(true);
 
       input.value = "";
       populateSchoolDropdowns();
@@ -1791,10 +1946,10 @@
 
       document.getElementById("adminFormHeading").textContent =
         `تعديل سجل في (${DEPTS[deptKey].label}) - المعلم: ${rec.teacher}`;
-      document.getElementById("adminSubmitBtn").textContent = "حفظ التعديلات في Firebase";
+      document.getElementById("adminSubmitBtn").textContent = "حفظ التعديلات فوراً";
       document.getElementById("adminCancelEditBtn")?.classList.remove("hidden");
       document.getElementById("adminFormMsg").innerHTML =
-        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد أو عدد الاستخدام (بما فيها أكتوبر ومايو) ثم اضغط "حفظ التعديلات في Firebase".</div>`;
+        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد (بحد أقصى 3 مواد) أو عدد الاستخدام ثم اضغط "حفظ التعديلات فوراً".</div>`;
 
       document.getElementById("adminFormHeading")?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -1803,7 +1958,7 @@
       editingAdminRecordId = null;
       document.getElementById("adminFormHeading").textContent =
         `إضافة معلم جديد في ${DEPTS[currentAdminDept].label}`;
-      document.getElementById("adminSubmitBtn").textContent = "إضافة المعلم وحفظه في الكشف وFirebase";
+      document.getElementById("adminSubmitBtn").textContent = "إضافة المعلم وحفظه فوراً";
       document.getElementById("adminCancelEditBtn")?.classList.add("hidden");
       document.getElementById("adminTeacherName").value = "";
       clearSubjectSelects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
@@ -1812,7 +1967,7 @@
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
     }
 
-    async function saveTeacherFromAdmin() {
+    function saveTeacherFromAdmin() {
       const school = normalizeSchoolName(document.getElementById("adminTeacherSchool").value) || "مدرسة بازرعة";
       const teacher = document.getElementById("adminTeacherName").value.trim();
       const subjects = collectSelectedSubjects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
@@ -1827,7 +1982,23 @@
         return;
       }
 
+      if (!Array.isArray(db.records[currentAdminDept])) {
+        db.records[currentAdminDept] = [];
+      }
       const list = db.records[currentAdminDept];
+
+      // التحقق من الحد الأقصى (3 مواد) للمعلم في نفس المدرسة والقسم
+      const totalSubjectsCount = countTeacherSubjectsInDept(
+        currentAdminDept,
+        school,
+        teacher,
+        finalSubjects,
+        editingAdminRecordId
+      );
+      if (totalSubjectsCount > MAX_SUBJECTS_PER_TEACHER) {
+        msgEl.innerHTML = `<div class="error-msg">الحد الأقصى المسموح به هو (${MAX_SUBJECTS_PER_TEACHER}) مواد فقط للمعلم (${escapeHtml(teacher)}) في نفس المدرسة والقسم.</div>`;
+        return;
+      }
 
       if (editingAdminRecordId) {
         const idx = list.findIndex(r => r.id === editingAdminRecordId);
@@ -1836,6 +2007,21 @@
           return;
         }
         const previousRec = list[idx];
+
+        const conflicts = findConflictingUsedMonthsInSameSubject(
+          currentAdminDept,
+          school,
+          teacher,
+          finalSubjects,
+          months,
+          editingAdminRecordId,
+          previousRec
+        );
+        if (conflicts.length > 0) {
+          msgEl.innerHTML = `<div class="error-msg">يوجد استخدام مسجل مسبقاً للمعلم (${escapeHtml(teacher)}) في نفس المادة خلال أشهر: (${escapeHtml(conflicts.join("، "))}). يُمنع إضافة استخدام جديد في نفس المادة لنفس الشهر، ويُكتفى بالتعديل.</div>`;
+          return;
+        }
+
         const updatedRec = normalizeRecord({
           id: previousRec.id,
           school,
@@ -1848,10 +2034,24 @@
         });
 
         list[idx] = updatedRec;
-        await saveToFirebase(true);
+        saveToFirebase(true);
         cancelAdminEdit();
-        msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل وحفظه بنجاح.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل وحفظه فوراً.</div>`;
       } else {
+        const conflicts = findConflictingUsedMonthsInSameSubject(
+          currentAdminDept,
+          school,
+          teacher,
+          finalSubjects,
+          months,
+          null,
+          null
+        );
+        if (conflicts.length > 0) {
+          msgEl.innerHTML = `<div class="error-msg">تم منع الإضافة: المعلم (${escapeHtml(teacher)}) مسجل له استخدام سابق في نفس المادة خلال أشهر: (${escapeHtml(conflicts.join("، "))}) ضمن (${DEPTS[currentAdminDept].short}). يُكتفى بالتعديل من زر «✏️ تعديل» (أو تسجيل مادة أخرى بحد أقصى 3 مواد).</div>`;
+          return;
+        }
+
         const newRec = normalizeRecord({
           id: "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           school,
@@ -1864,13 +2064,13 @@
         });
 
         list.push(newRec);
-        await saveToFirebase(true);
+        saveToFirebase(true);
 
         document.getElementById("adminTeacherName").value = "";
         clearSubjectSelects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
         document.getElementById("adminTeacherGrade").value = "";
         renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
-        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) مع (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) بنجاح.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) مع (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) وحفظه فوراً.</div>`;
       }
 
       refreshTeachersDatalist();
@@ -1880,14 +2080,14 @@
       if (currentSchoolName) renderSchoolRecordsTable();
     }
 
-    async function deleteAdminRecord(deptKey, recordId) {
+    function deleteAdminRecord(deptKey, recordId) {
       if (!confirm("هل أنت متأكد من حذف هذا السجل نهائياً من قاعدة البيانات؟")) return;
       const list = db.records[deptKey] || [];
       const idx = list.findIndex(r => r.id === recordId);
       if (idx === -1) return;
 
       list.splice(idx, 1);
-      await saveToFirebase(true);
+      saveToFirebase(true);
 
       if (editingAdminRecordId === recordId) {
         cancelAdminEdit();
@@ -2575,6 +2775,12 @@
         renderAdminRecordsTable();
       }
     }
+
+    window.addEventListener("online", () => {
+      if (hasPendingSync()) {
+        saveToFirebase(true);
+      }
+    });
 
     window.addEventListener("DOMContentLoaded", () => {
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
