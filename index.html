@@ -270,6 +270,27 @@
       margin-bottom: 10px;
       line-height: 1.5;
     }
+    .prev-usage-box {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #78350f;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
+    .prev-month-chip {
+      display: inline-block;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: 5px;
+      padding: 2px 7px;
+      margin: 2px;
+      font-weight: bold;
+      font-size: 11.5px;
+    }
     .months-list {
       display: flex;
       flex-direction: column;
@@ -719,16 +740,16 @@
         <div class="two-col">
           <div>
             <label>المدرسة</label>
-            <select id="adminTeacherSchool"></select>
+            <select id="adminTeacherSchool" onchange="renderTeacherPreviousUsageSummary()"></select>
           </div>
           <div class="search-suggest-box">
             <label>اسم المعلم (بحث واقتراحات فورية)</label>
-            <input type="text" id="adminTeacherName" list="allTeachersDatalist" placeholder="اكتب الأحرف الأولى من اسم المعلم..." oninput="handleTeacherSearchInput('adminTeacherName', 'adminTeacherSuggestions')">
+            <input type="text" id="adminTeacherName" list="allTeachersDatalist" placeholder="اكتب الأحرف الأولى من اسم المعلم..." oninput="handleTeacherSearchInput('adminTeacherName', 'adminTeacherSuggestions', 'renderTeacherPreviousUsageSummary')">
             <div id="adminTeacherSuggestions" class="suggestions-dropdown hidden"></div>
           </div>
           <div>
             <label>الصف الدراسي</label>
-            <select id="adminTeacherGrade">
+            <select id="adminTeacherGrade" onchange="renderTeacherPreviousUsageSummary()">
               <option value="">-- اختر الصف --</option>
               <option value="الأول الأساسي">الأول الأساسي</option>
               <option value="الثاني الأساسي">الثاني الأساسي</option>
@@ -749,7 +770,7 @@
         <div class="three-col">
           <div>
             <label>إضافة المادة الأولى (أساسي)</label>
-            <select id="adminTeacherSubject1">
+            <select id="adminTeacherSubject1" onchange="renderTeacherPreviousUsageSummary()">
               <option value="">-- اختر المادة الأولى --</option>
               <option value="القرآن الكريم">القرآن الكريم</option>
               <option value="التربية الإسلامية">التربية الإسلامية</option>
@@ -764,7 +785,7 @@
           </div>
           <div>
             <label>إضافة المادة الثانية (اختياري)</label>
-            <select id="adminTeacherSubject2">
+            <select id="adminTeacherSubject2" onchange="renderTeacherPreviousUsageSummary()">
               <option value="">-- بدون مادة ثانية --</option>
               <option value="القرآن الكريم">القرآن الكريم</option>
               <option value="التربية الإسلامية">التربية الإسلامية</option>
@@ -779,7 +800,7 @@
           </div>
           <div>
             <label>إضافة المادة الثالثة (اختياري)</label>
-            <select id="adminTeacherSubject3">
+            <select id="adminTeacherSubject3" onchange="renderTeacherPreviousUsageSummary()">
               <option value="">-- بدون مادة ثالثة --</option>
               <option value="القرآن الكريم">القرآن الكريم</option>
               <option value="التربية الإسلامية">التربية الإسلامية</option>
@@ -799,6 +820,9 @@
             <div id="adminCardTitle" class="icon-title">عدد الاستخدام الشهري (سبتمبر - مايو)</div>
             <div class="banner-info">
               الأشهر المعتمدة: سبتمبر • أكتوبر • نوفمبر • ديسمبر • يناير • فبراير • مارس • أبريل • مايو
+            </div>
+            <div id="teacherPrevUsagePanel" class="prev-usage-box">
+              📌 اكتب أو اختر اسم المعلم لعرض استخدامه السابق في الأشهر (الوسائل • المصادر • المختبر).
             </div>
             <div id="adminMonthsContainer" class="months-list"></div>
             <div id="adminMonthsTotalBar" class="months-total-bar"></div>
@@ -1221,6 +1245,93 @@
       return { schools: finalSchools, records };
     }
 
+    // عرض الاستخدام السابق للمعلم في الأشهر (الوسائل، المصادر، المختبر) بمجرد كتابة أو اختيار اسم المعلم
+    function renderTeacherPreviousUsageSummary() {
+      const panel = document.getElementById("teacherPrevUsagePanel");
+      if (!panel) return;
+
+      const teacherInputVal = (document.getElementById("adminTeacherName")?.value || "").trim();
+      const normTeacher = normalizeArabicText(teacherInputVal);
+      const selectedSchool = (document.getElementById("adminTeacherSchool")?.value || "").trim();
+      const normSelectedSchool = normalizeArabicText(selectedSchool);
+      const selectedGrade = (document.getElementById("adminTeacherGrade")?.value || "").trim();
+      const normSelectedGrade = normalizeArabicText(selectedGrade);
+      const selectedSubjects = collectSelectedSubjects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
+      const normSelectedSubjects = new Set(selectedSubjects.map(s => normalizeArabicText(s)));
+
+      if (!normTeacher) {
+        panel.innerHTML = `📌 اكتب أو اختر اسم المعلم لعرض استخدامه السابق في الأشهر (الوسائل • المصادر • المختبر).`;
+        return;
+      }
+
+      const deptKeys = ["wasail", "sources", "lab"];
+      const allTeacherMatches = [];
+
+      deptKeys.forEach(dKey => {
+        (db.records[dKey] || []).forEach(r => {
+          if (normalizeArabicText(r.teacher) === normTeacher) {
+            allTeacherMatches.push({ deptKey: dKey, rec: r });
+          }
+        });
+      });
+
+      if (!allTeacherMatches.length) {
+        panel.innerHTML = `📌 المعلم (<b>${escapeHtml(teacherInputVal)}</b>): لا يوجد له أي استخدام سابق مسجل في (الوسائل، المصادر، المختبر) حتى الآن.`;
+        return;
+      }
+
+      // تجميع مجموع الاستخدام لكل شهر عبر الأقسام الثلاثة لهذا المعلم
+      const combinedMonths = {};
+      MONTHS.forEach(m => { combinedMonths[m.key] = 0; });
+
+      const deptLinesHtml = deptKeys.map(dKey => {
+        const dMatches = allTeacherMatches.filter(item => item.deptKey === dKey);
+        if (!dMatches.length) {
+          return `<div>• <b>${DEPTS[dKey].short}:</b> لا يوجد استخدام مسجل.</div>`;
+        }
+
+        const dMonths = {};
+        MONTHS.forEach(m => { dMonths[m.key] = 0; });
+
+        const detailsText = dMatches.map(({ rec }) => {
+          MONTHS.forEach(m => {
+            const v = extractMonthValue(rec.months, m.key);
+            dMonths[m.key] += v;
+            combinedMonths[m.key] += v;
+          });
+          const usedMonthsList = MONTHS
+            .map(m => ({ label: m.label, val: extractMonthValue(rec.months, m.key) }))
+            .filter(x => x.val > 0)
+            .map(x => `${x.label}: ${x.val}`)
+            .join("، ");
+
+          const isSameContext =
+            (!normSelectedSchool || normalizeArabicText(rec.school) === normSelectedSchool) &&
+            (!normSelectedGrade || normalizeArabicText(rec.grade) === normSelectedGrade) &&
+            (!normSelectedSubjects.size || parseSubjectsList(rec).some(s => normSelectedSubjects.has(normalizeArabicText(s))));
+
+          const tag = isSameContext ? ` <span class="badge-ok">نفس السياق</span>` : "";
+          return `<div style="margin-right:10px;margin-top:3px;">- ${escapeHtml(rec.school)} | <b>${escapeHtml(rec.subject)}</b> (${escapeHtml(rec.grade || "غير محدد")})${tag} ← [${usedMonthsList || "لا يوجد استخدام"}] (المجموع: <b>${rec.total}</b>)</div>`;
+        }).join("");
+
+        const deptSum = MONTHS.reduce((s, m) => s + dMonths[m.key], 0);
+        return `<div style="margin-bottom:6px;">• <b>${DEPTS[dKey].label} (إجمالي: ${deptSum}):</b>${detailsText}</div>`;
+      }).join("");
+
+      const monthChipsHtml = MONTHS.map(m => {
+        const v = combinedMonths[m.key];
+        return `<span class="prev-month-chip">${m.label}: ${v}</span>`;
+      }).join("");
+
+      const grandTeacherTotal = MONTHS.reduce((s, m) => s + combinedMonths[m.key], 0);
+
+      panel.innerHTML = `
+        <div style="margin-bottom:6px;">📌 <b>الاستخدام السابق للمعلم:</b> <span style="color:#1e3a8a;font-weight:bold;">${escapeHtml(teacherInputVal)}</span> (الإجمالي الكلي: <b>${grandTeacherTotal}</b>)</div>
+        <div style="margin-bottom:6px;">${monthChipsHtml}</div>
+        <div>${deptLinesHtml}</div>
+      `;
+    }
+
     // فحص عدد المواد الإجمالي للمعلم في نفس المدرسة والقسم (بحد أقصى 3 مواد)
     function countTeacherSubjectsInDept(deptKey, schoolName, teacherName, candidateSubjects, ignoreRecordId = null) {
       const targetSchool = normalizeArabicText(schoolName);
@@ -1252,12 +1363,10 @@
         const enteredVal = extractMonthValue(newMonthsObj, m.key);
         if (enteredVal <= 0) return;
 
-        // في وضع التعديل: إذا كانت القيمة مطابقة للقيمة المسجلة مسبقاً في السجل نفسه فلا تعارض
         if (ignoreRecordId && existingRecord && extractMonthValue(existingRecord.months, m.key) === enteredVal) {
           return;
         }
 
-        // فحص السجلات الأخرى لنفس المعلم والمدرسة والقسم التي تشترك في (نفس المادة + نفس الصف) ولها استخدام (> 0) في هذا الشهر
         const conflictInOtherRec = list.some(r => {
           if (ignoreRecordId && r.id === ignoreRecordId) return false;
           if (
@@ -1272,7 +1381,6 @@
           return sharesSubject && extractMonthValue(r.months, m.key) > 0;
         });
 
-        // في وضع التعديل لنفس الصف والمادة: إذا كان الشهر مسجلاً له استخدام سابق وتمت محاولة تغيير قيمته خارج وضع التعديل المعتاد
         const existingSubjects = existingRecord ? parseSubjectsList(existingRecord).map(s => normalizeArabicText(s)) : [];
         const sharesExistingSubject = existingSubjects.some(sub => normCandidateSubjects.has(sub));
         const sameGradeAsExisting = existingRecord && normalizeArabicText(existingRecord.grade) === targetGrade;
@@ -1695,7 +1803,6 @@
       const prevMonthVal = extractMonthValue(oldRec.months, monthKey);
       const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
 
-      // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في نفس المادة ونفس الصف، والاكتفاء بالتعديل عبر زر التعديل
       if (prevMonthVal > 0 && countVal !== prevMonthVal) {
         msgEl.innerHTML = `<div class="error-msg">شهر (${escapeHtml(monthLabel)}) مسجل له استخدام سابق (${prevMonthVal}) للمعلم (${escapeHtml(oldRec.teacher)}) في مادة (${escapeHtml(oldRec.subject)}) للصف (${escapeHtml(oldRec.grade)}). يُمنع إضافة استخدام جديد في نفس الشهر والمادة والصف، ويُكتفى بالتعديل عبر زر «✏️ تعديل».</div>`;
         return;
@@ -1721,6 +1828,7 @@
         });
       }
       renderAdminRecordsTable();
+      renderTeacherPreviousUsageSummary();
       renderPublicDashboard();
       if (currentSchoolName) renderSchoolRecordsTable();
     }
@@ -1929,12 +2037,14 @@
       document.getElementById("adminCardTitle").textContent =
         `عدد الاستخدام الشهري - ${DEPTS[deptKey].label} (سبتمبر - مايو)`;
       renderAdminRecordsTable();
+      renderTeacherPreviousUsageSummary();
     }
 
     function renderAdminDashboard() {
       populateSchoolDropdowns();
       refreshTeachersDatalist();
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
+      renderTeacherPreviousUsageSummary();
       renderAdminRecordsTable();
     }
 
@@ -1959,6 +2069,7 @@
       document.getElementById("adminTeacherGrade").value = rec.grade;
 
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", rec.months);
+      renderTeacherPreviousUsageSummary();
 
       document.getElementById("adminFormHeading").textContent =
         `تعديل سجل في (${DEPTS[deptKey].label}) - المعلم: ${rec.teacher}`;
@@ -1981,6 +2092,7 @@
       document.getElementById("adminTeacherGrade").value = "";
       document.getElementById("adminFormMsg").innerHTML = "";
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
+      renderTeacherPreviousUsageSummary();
     }
 
     function saveTeacherFromAdmin() {
@@ -2087,6 +2199,7 @@
         clearSubjectSelects("adminTeacherSubject1", "adminTeacherSubject2", "adminTeacherSubject3");
         document.getElementById("adminTeacherGrade").value = "";
         renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
+        renderTeacherPreviousUsageSummary();
         msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) ومواده (${escapeHtml(newRec.subject)}) للصف (${escapeHtml(grade)}) مع (${escapeHtml(school)}) في (${DEPTS[currentAdminDept].label}) وحفظه فوراً.</div>`;
       }
 
@@ -2112,6 +2225,7 @@
       refreshTeachersDatalist();
       populateUsageTeachers();
       renderAdminRecordsTable();
+      renderTeacherPreviousUsageSummary();
       renderPublicDashboard();
       if (currentSchoolName) renderSchoolRecordsTable();
     }
@@ -2790,6 +2904,7 @@
       }
       if (!document.getElementById("adminDashboardSection")?.classList.contains("hidden")) {
         renderAdminRecordsTable();
+        renderTeacherPreviousUsageSummary();
       }
     }
 
@@ -2813,6 +2928,7 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
+      renderTeacherPreviousUsageSummary();
       refreshAllViews();
       syncFromFirebase(false);
 
