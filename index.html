@@ -79,13 +79,12 @@
       <button type="button" class="b-blue" onclick="exportSummaryWord()">تصدير تقرير المقارنة (Word)</button>
     </div>
     <div class="grid-2" style="background:#eff6ff;padding:10px;border-radius:8px;margin-bottom:10px">
-      <div><label>المدرسة</label><select id="pubSchool" onchange="renderPublic()"></select></div>
+      <div><label>المدرسة</label><select id="pubSchool" onchange="updateTeacherSuggestions('pub');renderPublic()"></select></div>
       <div><label>المادة</label><select id="pubSubject" onchange="renderPublic()"></select></div>
       <div><label>الشهر</label><select id="pubMonth" onchange="renderPublic()"></select></div>
     </div>
     <div id="pubTable"></div>
   </div>
-
   <div id="sec-admin-login" class="modal hidden">
     <h2 style="margin:0 0 12px;color:#1e3a8a;text-align:center">دخول الأدمن</h2>
     <label>كلمة المرور</label>
@@ -126,7 +125,7 @@
     <div id="schoolFormCard" class="card hidden">
       <h3 id="schoolFormTitle" style="margin:0 0 10px;color:#0f766e">إضافة / تعديل معلم في المدرسة</h3>
       <div class="grid-2">
-        <div><label>اسم المعلم</label><input type="text" id="sTeacher"></div>
+        <div><label>اسم المعلم</label><input type="text" id="sTeacher" list="teachersDl" autocomplete="off"></div>
         <div><label>الصف</label><select id="sGrade"></select></div>
       </div>
       <div class="grid-2">
@@ -202,8 +201,8 @@
       </div>
       <h3 id="aFormTitle" style="margin:0 0 10px;color:#1e3a8a">إضافة / تعديل سجل معلم</h3>
       <div class="grid-2">
-        <div><label>المدرسة</label><select id="aSchool"></select></div>
-        <div><label>اسم المعلم</label><input type="text" id="aTeacher" list="teachersDl" placeholder="اسم المعلم"></div>
+        <div><label>المدرسة</label><select id="aSchool" onchange="updateTeacherSuggestions('admin')"></select></div>
+        <div><label>اسم المعلم</label><input type="text" id="aTeacher" list="teachersDl" placeholder="اسم المعلم" autocomplete="off"></div>
         <div><label>الصف</label><select id="aGrade"></select></div>
       </div>
       <div class="grid-2">
@@ -229,6 +228,7 @@ const GRADES=["الأول الأساسي","الثاني الأساسي","الث�
 const SUBJECTS=["القرآن الكريم","التربية الإسلامية","اللغة العربية","الرياضيات","العلوم","الاجتماعيات","اللغة الإنجليزية","الحاسوب","التربية البدنية","الفيزياء","الكيمياء","الأحياء","الجغرافيا","التاريخ","علم النفس","الفلسفة","المنطق","اللغة الفرنسية","الاجتماع والاقتصاد","الوطنية","علم الاجتماع","علم نفس","فلسفة ومنطق","اقتصاد","مجتمع","ألماني"];
 const SUB_COLORS={"القرآن الكريم":"#dcfce7","التربية الإسلامية":"#fef9c3","اللغة العربية":"#e0f2fe","الرياضيات":"#fce7f3","العلوم":"#ede9fe","الاجتماعيات":"#ffedd5","اللغة الإنجليزية":"#ccfbf1","الحاسوب":"#e0e7ff","التربية البدنية":"#fef3c7"};
 const DEPTS={wasail:"الوسائل التعليمية",sources:"مصادر التعلم",lab:"المختبر المدرسي"};
+const RESTRICTED_SCHOOL_KEYS=["الطويله","البيحاني"];
 
 function updateDualCalendar(){
   const el=document.getElementById("calendarBar");
@@ -257,13 +257,15 @@ const emptyM=()=>({sep:0,oct:0,nov:0,dec:0,jan:0,feb:0,mar:0,apr:0,may:0});
 const norm=s=>String(s??"").trim().replace(/[إأآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ").toLowerCase();
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const isArt=s=>norm(s).includes("الفنيه")||norm(s).includes("فنيه");
+const isRestrictedSchool=n=>RESTRICTED_SCHOOL_KEYS.some(k=>norm(n).includes(norm(k)));
 const subColor=s=>{const n=norm(s);for(const[k,v]of Object.entries(SUB_COLORS))if(norm(k)===n)return v;return n.includes("القران")?"#dcfce7":n.includes("اسلام")?"#fef9c3":n.includes("عرب")?"#e0f2fe":"#f1f5f9"};
 const subPrio=s=>{const n=norm(s);if(n.includes("القران"))return 1;if(n.includes("اسلام"))return 2;if(n.includes("عرب"))return 3;const i=SUBJECTS.findIndex(x=>norm(x)===n);return i>=0?4+i:50};
 const fixSchool=n=>{
   const c=String(n??"").trim(),x=norm(c);
   if(!c)return"";
   if(x.includes("بازرعه")||x.includes("بازرعة"))return"مدرسة بازرعة";
-  if(x.includes("البيحاني"))return"مدرسة البيحاني أساسي بنات";
+  if(x.includes("الطويله")||x.includes("الطويلة"))return"مدرسة الطويلة الأساسية بنات";
+  if(x.includes("البيحاني"))return"ثانوية البيحاني";
   if(x.includes("باكثير"))return"مدرسة ثانوية باكثير للبنات";
   if(x.includes("ابان")||x.includes("أبان"))return"ثانوية أبان بنات";
   if(x.includes("الغرباني"))return"الغرباني الأساسية بنات";
@@ -271,12 +273,14 @@ const fixSchool=n=>{
 };
 const fixGrade=g=>{
   const t=String(g??"").trim();
-  const map={"أولى":"الأول الثانوي","أول":"الأول الأساسي","ثانية":"الثاني الثانوي","ثانية ع":"الثاني الثانوي","ثانية د":"الثاني الثانوي","ثانية د+1":"الثاني الثانوي","ثانية ع / ثانية د":"الثاني الثانوي","ثانية ع + ثالثة د":"الثاني الثانوي","ثاني":"الثاني الأساسي","ثالثة":"الثالث الثانوي","ثالثة ع":"الثالث الثانوي","ثالثة د":"الثالث الثانوي","ثالثة د+1":"الثالث الثانوي","ثالثة ع / ثالثة د":"الثالث الثانوي","ثالث":"الثالث الأساسي","رابع":"الرابع الأساسي","خامس":"الخامس الأساسي","سادس":"السادس الأساسي","سابع":"السابع الأساسي","سابع / ثامن":"السابع الأساسي","خامس / سادس":"الخامس الأساسي","ثامن":"الثامن الأساسي","تاسع":"التاسع الأساسي","أولى / ثانية د":"الأول الثانوي","ثانية / ثالث":"الثاني الثانوي"};
+  const map={"أولى":"الأول الثانوي","أول":"الأول الأساسي","أول وثاني":"الأول الأساسي","ثانية":"الثاني الثانوي","ثانية ع":"الثاني الثانوي","ثانية د":"الثاني الثانوي","ثانية د+1":"الثاني الثانوي","ثانية +12":"الثاني الثانوي","ثانية ع / ثانية د":"الثاني الثانوي","ثانية ع + ثالثة د":"الثاني الثانوي","ثاني":"الثاني الأساسي","ثالثة":"الثالث الثانوي","ثالثة ع":"الثالث الثانوي","ثالثة د":"الثالث الثانوي","ثالثة د+1":"الثالث الثانوي","ثالثة + 13":"الثالث الثانوي","ثالثة ع / ثالثة د":"الثالث الثانوي","ثالث":"الثالث الأساسي","رابع":"الرابع الأساسي","خامس":"الخامس الأساسي","سادس":"السادس الأساسي","سابع":"السابع الأساسي","سابع / ثامن":"السابع الأساسي","خامس / سادس":"الخامس الأساسي","ثامن":"الثامن الأساسي","تاسع":"التاسع الأساسي","أولى / ثانية د":"الأول الثانوي","ثانية / ثالث":"الثاني الثانوي"};
   if(GRADES.includes(t))return t;
   return map[t]||t||"السابع الأساسي";
 };
 const fixSubjectName=s=>{
   const t=String(s??"").trim(),n=norm(t);
+  if(!t||n==="نهج"||n.includes("رياضيات +"))return"";
+  if(n==="ق اسلاميه"||n==="قران - اسلاميه"||n==="قران اسلاميه")return"القرآن الكريم، التربية الإسلامية";
   if(n==="قران"||n==="القران الكريم")return"القرآن الكريم";
   if(n==="اسلاميه"||n==="التربيه الاسلاميه")return"التربية الإسلامية";
   if(n==="عربي"||n==="اللغه العربيه")return"اللغة العربية";
@@ -302,8 +306,8 @@ const fixSubjectName=s=>{
 
 function parseSubs(r){
   const a=[];
-  if(Array.isArray(r?.subjects))r.subjects.forEach(x=>{if(String(x||"").trim()&&!isArt(x))a.push(fixSubjectName(String(x).trim()))});
-  if(String(r?.subject||"").trim())String(r.subject).split(/[،,\/+|]+/).forEach(x=>{if(x.trim()&&!isArt(x))a.push(fixSubjectName(x.trim()))});
+  if(Array.isArray(r?.subjects))r.subjects.forEach(x=>{const fx=fixSubjectName(String(x||"").trim());if(fx&&!isArt(fx))a.push(fx)});
+  if(String(r?.subject||"").trim())String(r.subject).split(/[،,\/+|]+/).forEach(x=>{const fx=fixSubjectName(x.trim());if(fx&&!isArt(fx))a.push(fx)});
   const m=new Map();
   a.forEach(x=>{const c=SUBJECTS.find(z=>norm(z)===norm(x))||x;if(!m.has(norm(c)))m.set(norm(c),c)});
   return[...m.values()].slice(0,MAX_SUB).sort((x,y)=>subPrio(x)-subPrio(y));
@@ -325,246 +329,113 @@ function normRec(r,fb="مدرسة بازرعة"){
 }
 
 function seedWasail(){
-  const b="مدرسة البيحاني أساسي بنات",k="مدرسة ثانوية باكثير للبنات",aban="ثانوية أبان بنات",gh="الغرباني الأساسية بنات";
+  const t="مدرسة الطويلة الأساسية بنات",b="ثانوية البيحاني";
   const rows=[
-    [b,"وفاء احمد سالم",["القرآن الكريم","التربية الإسلامية"],"الثاني الأساسي"],
-    [b,"رأفت امين عبدالحميد",["القرآن الكريم","التربية الإسلامية"],"الثالث الأساسي"],
-    [b,"تهاني احمد علي",["القرآن الكريم","التربية الإسلامية"],"الثالث الأساسي"],
-    [b,"لمياء عبدالرحمن",["القرآن الكريم"],"الرابع الأساسي"],
-    [b,"سعاد عبود",["القرآن الكريم"],"الخامس الأساسي"],
-    [b,"افراح طاهر احمد",["القرآن الكريم"],"السادس الأساسي"],
-    [b,"محمد احمد محمد",["القرآن الكريم","التربية الإسلامية"],"الثامن الأساسي"],
-    [b,"مرفت الخضر علي",["التربية الإسلامية"],"الرابع الأساسي"],
-    [b,"رائدة محمد معروف",["التربية الإسلامية"],"الخامس الأساسي"],
-    [b,"امة السلام حسين",["التربية الإسلامية"],"السادس الأساسي"],
-    [b,"خالد طه احمد",["التربية الإسلامية"],"السابع الأساسي"],
-    [b,"نفين عبدالحميد عبدالله",["التربية الإسلامية"],"التاسع الأساسي"],
-    [b,"لينا جميل علي التركي",["اللغة العربية","العلوم"],"الأول الأساسي"],
-    [b,"رحاب امين سلام علي",["اللغة العربية","العلوم"],"الأول الأساسي"],
-    [b,"وجدان محمد عوض",["اللغة العربية","العلوم"],"الأول الأساسي"],
-    [b,"الهام احمد عبدالله قحطان",["اللغة العربية","العلوم"],"الثاني الأساسي"],
-    [b,"ابتهال علي محمد قيسان",["اللغة العربية","العلوم"],"الثاني الأساسي"],
-    [b,"نسيم قاسم احمد علي",["اللغة العربية","العلوم"],"الثاني الأساسي"],
-    [b,"منى احمد حسن العيدروس",["اللغة العربية","العلوم"],"الثالث الأساسي"],
-    [b,"سهير محمد عبدالله عوض",["اللغة العربية","العلوم"],"الثالث الأساسي"],
-    [b,"فاطمة شبير علي بيار",["اللغة العربية","العلوم"],"الثالث الأساسي"],
-    [b,"ازهار ناصر مثنى",["اللغة العربية"],"الرابع الأساسي"],
-    [b,"فنون علي أحمد",["اللغة العربية"],"الرابع الأساسي"],
-    [b,"نهلة محمد عبدة",["اللغة العربية"],"الرابع الأساسي"],
-    [b,"جميلة عبدالله",["اللغة العربية"],"الخامس الأساسي"],
-    [b,"عفران عز الدين",["اللغة العربية"],"الخامس الأساسي"],
-    [b,"ميناز ناصر حسن",["اللغة العربية"],"السادس الأساسي"],
-    [b,"فاتن سعيد علي احمد",["اللغة العربية"],"السابع الأساسي"],
-    [b,"منى بدر علي",["اللغة العربية"],"الثامن الأساسي"],
-    [b,"ذكرى جمال محمد",["اللغة العربية"],"التاسع الأساسي"],
-    [b,"سعاد يحي محمد",["اللغة الإنجليزية"],"السابع الأساسي"],
-    [b,"لمياء محمد صالح",["اللغة الإنجليزية"],"الثامن الأساسي"],
-    [b,"هيفاء مهدي",["اللغة الإنجليزية"],"التاسع الأساسي"],
-    [b,"سيما مثنى",["الرياضيات"],"الأول الأساسي"],
-    [b,"زمزم عبيد عوض",["الرياضيات"],"الأول الأساسي"],
-    [b,"نجلاء مهدي",["الرياضيات"],"الثاني الأساسي"],
-    [b,"صلاح محمد هزاع جازم",["الرياضيات"],"الثالث الأساسي"],
-    [b,"مواهب عبدالرحمن",["الرياضيات"],"الرابع الأساسي"],
-    [b,"اميرة مقبل علي مقبل",["الرياضيات"],"الخامس الأساسي"],
-    [b,"انتصار عثمان قاسم",["الرياضيات"],"السادس الأساسي"],
-    [b,"اقدار ناصر سعد",["الرياضيات"],"السابع الأساسي"],
-    [b,"فاطمة عبدالغفور زين",["الرياضيات"],"الثامن الأساسي"],
-    [b,"وجدي محمد أحمد",["الرياضيات"],"التاسع الأساسي"],
-    [b,"فريال سالم",["العلوم"],"الرابع الأساسي"],
-    [b,"سمرقند عبدالله احمد",["العلوم"],"الخامس الأساسي"],
-    [b,"احلام محمد عبدالله الكري",["العلوم"],"السادس الأساسي"],
-    [b,"فاطمة باصمد",["العلوم"],"السابع الأساسي"],
-    [b,"نوال حامد حسن",["العلوم"],"الثامن الأساسي"],
-    [b,"هيفاء باحشوان",["العلوم"],"التاسع الأساسي"],
-    [b,"بهجت أبراهيم السيد",["التربية البدنية"],"الثالث الأساسي"],
-    [b,"افتكار سالم مجمل",["الاجتماعيات"],"الخامس الأساسي"],
-    [b,"اسيلة عبدة احمد",["الاجتماعيات"],"السادس الأساسي"],
-    [b,"عفان ابوبكر احمد طرموم",["الاجتماعيات"],"السادس الأساسي"],
-    [b,"يسرى مصطفى عبدالله",["الاجتماعيات"],"السابع الأساسي"],
-    [b,"ناهد هاشم فقير يسلم",["الاجتماعيات"],"التاسع الأساسي"],
-    [b,"منى محمد عبدالواحد",["الحاسوب"],"التاسع الأساسي"],
-    [k,"عفاف طاهر احمد",["القرآن الكريم"],"الأول الثانوي"],
-    [k,"انس ناصر عزيز",["القرآن الكريم"],"الأول الثانوي"],
-    [k,"منال علي محمد",["القرآن الكريم"],"الثاني الثانوي"],
-    [k,"انيسة هادي حسن",["القرآن الكريم"],"الثالث الثانوي"],
-    [k,"يسرى سعيد محمد",["القرآن الكريم"],"الثالث الثانوي"],
-    [k,"منال احمد عبدالله",["التربية الإسلامية"],"الأول الثانوي"],
-    [k,"سماح محمود سعيد",["التربية الإسلامية"],"الثاني الثانوي"],
-    [k,"صابر عبدة عبدالله",["التربية الإسلامية"],"الثاني الثانوي"],
-    [k,"سماح محمد قاسم",["التربية الإسلامية"],"الثالث الثانوي"],
-    [k,"فاطمة محمد سالم",["اللغة العربية"],"الأول الثانوي"],
-    [k,"هدى علوي ناجي",["اللغة العربية"],"الأول الثانوي"],
-    [k,"رضية عبدالوهاب",["اللغة العربية"],"الثاني الثانوي"],
-    [k,"سمير محمود سليمان",["اللغة العربية"],"الثاني الثانوي"],
-    [k,"مها امير",["اللغة العربية"],"الثاني الثانوي"],
-    [k,"منال منصر",["اللغة العربية"],"الثالث الثانوي"],
-    [k,"وحدة عبد الرحمن",["اللغة العربية"],"الثالث الثانوي"],
-    [k,"عبد العزيز عبد الغني",["اللغة العربية"],"الثالث الثانوي"],
-    [k,"منى خالد محمد",["اللغة الإنجليزية"],"الأول الثانوي"],
-    [k,"نوف عدنان",["اللغة الإنجليزية"],"الأول الثانوي"],
-    [k,"برديس محمد ثابت",["اللغة الإنجليزية"],"الأول الثانوي"],
-    [k,"جميلة عبدالله ابراهيم",["اللغة الإنجليزية"],"الثاني الثانوي"],
-    [k,"فاطمة حسن",["اللغة الإنجليزية"],"الثاني الثانوي"],
-    [k,"اريج محمد عبد الخالق",["اللغة الإنجليزية"],"الثالث الثانوي"],
-    [k,"سوزان انور",["اللغة الإنجليزية"],"الثالث الثانوي"],
-    [k,"حنان عبدالله محمد",["اللغة الإنجليزية"],"الثالث الثانوي"],
-    [k,"معمر عبد الرؤوف",["الرياضيات"],"الأول الثانوي"],
-    [k,"نظيرة محمد سيف",["الرياضيات"],"الأول الثانوي"],
-    [k,"وفاء حمود سيف",["الرياضيات"],"الأول الثانوي"],
-    [k,"منى صالح سعيد",["الرياضيات"],"الثاني الثانوي"],
-    [k,"منى طالب الجعيدي",["الرياضيات"],"الثاني الثانوي"],
-    [k,"رشا صالح مقبل",["الرياضيات"],"الثاني الثانوي"],
-    [k,"مسار ابو بكر",["الرياضيات"],"الثالث الثانوي"],
-    [k,"سميحة ملهي علي",["الفيزياء"],"الأول الثانوي"],
-    [k,"بشرى عبدة عبدالله",["الفيزياء"],"الأول الثانوي"],
-    [k,"قدرية مختار",["الفيزياء"],"الثاني الثانوي"],
-    [k,"ماريا علي ناصر",["الفيزياء"],"الثالث الثانوي"],
-    [k,"وردة علي محمد",["الكيمياء"],"الأول الثانوي"],
-    [k,"مجيدة صالح محفوظ",["الكيمياء"],"الأول الثانوي"],
-    [k,"افراح ناجي صالح",["الكيمياء"],"الثاني الثانوي"],
-    [k,"غادة حسن عبدالله",["الكيمياء"],"الثالث الثانوي"],
-    [k,"سحر عمر سعيد",["الأحياء"],"الأول الثانوي"],
-    [k,"الهام محمد عبدالله",["الأحياء"],"الأول الثانوي"],
-    [k,"ابتسام عبدة علي",["الأحياء"],"الثاني الثانوي"],
-    [k,"انتصار احمد هيثمي",["الأحياء"],"الثالث الثانوي"],
-    [k,"خديجة مرتجي",["الجغرافيا"],"الأول الثانوي"],
-    [k,"عمار عبد الرشيد",["الجغرافيا"],"الأول الثانوي"],
-    [k,"امل احمد عبدالله",["الجغرافيا"],"الثاني الثانوي"],
-    [k,"كفاح عبد الحفيظ",["الجغرافيا"],"الثالث الثانوي"],
-    [k,"رجاء طاهر عبدالله",["التاريخ"],"الأول الثانوي"],
-    [k,"ارتزاق جميل",["التاريخ"],"الثالث الثانوي"],
-    [k,"منى طة فريد",["التاريخ"],"الثالث الثانوي"],
-    [k,"اضواء احمد زين",["الاجتماعيات"],"الأول الثانوي"],
-    [k,"مايسة سالم علي",["الاجتماع والاقتصاد"],"الثاني الثانوي"],
-    [k,"امل صالح محمد",["علم النفس","الفلسفة"],"الثالث الثانوي"],
-    [k,"هائل علي عبدالله",["المنطق"],"الثالث الثانوي"],
-    [k,"وفاء علي حسن",["الحاسوب"],"الأول الثانوي"],
-    [k,"اماني محمد مثنى",["الحاسوب"],"الثاني الثانوي"],
-    [k,"هدى علي ياقوت",["اللغة الفرنسية"],"الأول الثانوي"],
-    [k,"ندى قاسم عقلان",["اللغة الفرنسية"],"الثاني الثانوي"],
-    // ثانوية أبان بنات (من ملف PDF)
-    [aban,"نوار أنور أحمد",["القرآن الكريم"],"أولى"],
-    [aban,"إيمان سالم علي",["القرآن الكريم"],"ثانية ع"],
-    [aban,"سالي عبدالله علي",["القرآن الكريم"],"ثانية د+1"],
-    [aban,"ذكرى عبدالله عبدة",["القرآن الكريم"],"ثالثة ع"],
-    [aban,"عبد الحكيم عبدة",["القرآن الكريم"],"ثالثة د+1"],
-    [aban,"روزا محمد محسن",["التربية الإسلامية"],"أولى"],
-    [aban,"جمال مسعود",["التربية الإسلامية"],"أولى"],
-    [aban,"ضياء هائل",["التربية الإسلامية"],"ثانية د"],
-    [aban,"أمل سعيد محمد",["التربية الإسلامية"],"ثانية ع + ثالثة د"],
-    [aban,"أروى أحمد",["التربية الإسلامية"],"ثالثة ع / ثالثة د"],
-    [aban,"جميلة منصور",["اللغة العربية"],"أولى"],
-    [aban,"لينا راوح مسعود",["اللغة العربية"],"أولى"],
-    [aban,"فيروز علي",["اللغة العربية"],"أولى"],
-    [aban,"بلقيس علي محمد",["اللغة العربية"],"ثانية ع / ثانية د"],
-    [aban,"نرجس مجمل",["اللغة العربية"],"ثانية د"],
-    [aban,"روزا حميد",["اللغة العربية"],"ثانية ع"],
-    [aban,"سحر أنور",["اللغة العربية"],"ثالثة ع"],
-    [aban,"سعاد صالح",["اللغة العربية"],"ثالثة ع / ثالثة د"],
-    [aban,"وفاء عبدالله",["اللغة العربية"],"ثالثة ع / ثالثة د"],
-    [aban,"سهام عبد الرحمن",["اللغة الإنجليزية"],"أولى"],
-    [aban,"شهد زاهر",["اللغة الإنجليزية"],"أولى"],
-    [aban,"صفاء صالح",["اللغة الإنجليزية"],"ثانية ع"],
-    [aban,"سارة فاروق",["اللغة الإنجليزية"],"ثانية د"],
-    [aban,"أميرة فيصل",["اللغة الإنجليزية"],"ثالثة ع"],
-    [aban,"صباح علي",["اللغة الإنجليزية"],"ثالثة د"],
-    [aban,"أزهار خميس",["الرياضيات"],"أولى"],
-    [aban,"ناهد شريف",["الرياضيات"],"أولى"],
-    [aban,"أرزاق عمر",["الرياضيات"],"ثانية ع"],
-    [aban,"ناز عمر",["الرياضيات"],"ثانية د / ثالثة د"],
-    [aban,"لميس حسن",["الرياضيات"],"ثالثة ع"],
-    [aban,"جلال عبد الحبيب",["الفيزياء"],"أولى"],
-    [aban,"منى علي (عبير)",["الفيزياء"],"ثانية"],
-    [aban,"نورة عبد الرحمن",["الفيزياء"],"ثالثة"],
-    [aban,"رؤى رياض",["الكيمياء"],"أولى"],
-    [aban,"هيام محمد",["الكيمياء"],"أولى"],
-    [aban,"أماني أحمد (برياء)",["الكيمياء"],"ثانية"],
-    [aban,"هناء خضر",["الكيمياء"],"ثالث"],
-    [aban,"خلود خالد",["الأحياء"],"أولى"],
-    [aban,"منى صالح (باسم)",["الأحياء"],"أولى"],
-    [aban,"ألفت عبد القوي",["الأحياء"],"ثانية"],
-    [aban,"انتهاء فؤاد",["الأحياء"],"ثالث"],
-    [aban,"كيان عبدالله",["الجغرافيا"],"أولى"],
-    [aban,"حنين نبيل",["الجغرافيا"],"أولى"],
-    [aban,"طارق عبد المجيد",["الجغرافيا"],"ثانية"],
-    [aban,"تلال علي",["الجغرافيا"],"ثالثة"],
-    [aban,"سماح فيصل",["التاريخ"],"أولى"],
-    [aban,"إخلاص علي",["التاريخ"],"أولى"],
-    [aban,"ياسمين علي",["التاريخ"],"ثانية"],
-    [aban,"أفهام محمد",["التاريخ"],"ثالثة"],
-    [aban,"ألفت سيف",["مجتمع"],"أولى"],
-    [aban,"إكرام إلياس",["اقتصاد"],"ثانية"],
-    [aban,"ألفت مصطفى",["علم اجتماع / علم نفس"],"ثانية / ثالث"],
-    [aban,"سميرة سالم",["فلسفة ومنطق"],"ثالث"],
-    [aban,"هالة فؤاد",["الحاسوب"],"أولى"],
-    [aban,"ابتسام عبدالله",["الحاسوب"],"أولى"],
-    [aban,"نجلاء فتحي",["الحاسوب"],"ثانية ع / ثانية د"],
-    [aban,"خلود منصور",["اللغة الفرنسية"],"أولى"],
-    [aban,"سمية شفيق",["اللغة الفرنسية"],"أولى / ثانية د"],
-    [aban,"بديع ياسين",["ألماني"],"ثانية ع"],
-    // الغرباني الأساسية بنات (من ملف PDF)
-    [gh,"نعمة سعيد محمد",["القرآن الكريم","التربية الإسلامية"],"أول"],
-    [gh,"هناء مصطفى",["القرآن الكريم","التربية الإسلامية"],"أول"],
-    [gh,"ميرفت عبد الرحيم",["القرآن الكريم","التربية الإسلامية"],"أول"],
-    [gh,"ميادة محسن",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
-    [gh,"ابتسام عبادي",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
-    [gh,"رامية خالد",["القرآن الكريم","التربية الإسلامية"],"ثالث"],
-    [gh,"قايد علي",["القرآن الكريم"],"رابع"],
-    [gh,"فيروز علي",["القرآن الكريم"],"خامس"],
-    [gh,"نضال علوي",["القرآن الكريم"],"سادس"],
-    [gh,"أسماء علوي (الحكيمي)",["القرآن الكريم"],"سابع"],
-    [gh,"مايسة عبد الباري",["القرآن الكريم"],"ثامن"],
-    [gh,"أغنية بركات",["القرآن الكريم"],"تاسع"],
-    [gh,"رشا جميل",["التربية الإسلامية"],"رابع"],
-    [gh,"روان خالد",["التربية الإسلامية"],"خامس"],
-    [gh,"حنين أيمن",["التربية الإسلامية"],"سادس"],
-    [gh,"ميادة محمد",["التربية الإسلامية"],"سابع"],
-    [gh,"أفنان إيهاب",["التربية الإسلامية"],"ثامن"],
-    [gh,"ماريا حسن",["التربية الإسلامية"],"تاسع"],
-    [gh,"أنجاد علي",["اللغة العربية"],"أول"],
-    [gh,"آمال عبدالله",["اللغة العربية"],"أول"],
-    [gh,"فاطمة سعيد",["اللغة العربية"],"أول"],
-    [gh,"عذباء فضل",["اللغة العربية"],"ثاني"],
-    [gh,"ميرفت طة",["اللغة العربية"],"ثاني"],
-    [gh,"شهد أحمد فرحان",["اللغة العربية"],"ثاني"],
-    [gh,"ابتسام ثابت",["اللغة العربية"],"ثالث"],
-    [gh,"أزهار حسن",["اللغة العربية"],"ثالث"],
-    [gh,"سماح فضل",["اللغة العربية"],"ثالث"],
-    [gh,"أروى آدم",["اللغة العربية"],"رابع"],
-    [gh,"منى جميل",["اللغة العربية"],"رابع"],
-    [gh,"عامر محمد",["اللغة العربية"],"رابع"],
-    [gh,"سحر علي",["اللغة العربية"],"خامس"],
-    [gh,"ناظم رياض / هيام",["اللغة العربية"],"خامس / سادس"],
-    [gh,"زينب عبدالله",["اللغة العربية"],"سادس"],
-    [gh,"وفاء سيف",["اللغة العربية"],"سابع"],
-    [gh,"احتكام سالم",["اللغة العربية"],"سابع / ثامن"],
-    [gh,"آمال سيف",["اللغة العربية"],"ثامن"],
-    [gh,"منية محسن",["اللغة العربية"],"تاسع"],
-    [gh,"منال محمد سالم",["اللغة الإنجليزية"],"سابع"],
-    [gh,"منى محمد يعقوب",["اللغة الإنجليزية"],"ثامن"],
-    [gh,"هيلين فؤاد",["اللغة الإنجليزية"],"ثامن"],
-    [gh,"نجاة محمد صالح",["اللغة الإنجليزية"],"تاسع"],
-    [gh,"فهد ناصر / آسيا",["العلوم"],"رابع"],
-    [gh,"ذكرى محمد",["العلوم"],"خامس"],
-    [gh,"صديقة سعيد",["العلوم"],"سادس"],
-    [gh,"حنان محسن حسين",["العلوم"],"سابع"],
-    [gh,"هبة محمد",["العلوم"],"ثامن"],
-    [gh,"ابتسام محمد صالح",["العلوم"],"تاسع"],
-    [gh,"أروى آدم",["الوطنية"],"رابع"],
-    [gh,"منى جميل",["الوطنية"],"رابع"],
-    [gh,"عامر محمد",["الوطنية"],"رابع"]
+    // مدرسة الطويلة الأساسية بنات (بدون ازدواج أسماء)[span_1](start_span)[span_1](end_span)
+    [t,"هناء عبدالواحد مقبل",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [t,"منى محمد عبدالله",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [t,"سامي محمد",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
+    [t,"سماح أحمد",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
+    [t,"ياسمين خالد مهيوب",["القرآن الكريم","التربية الإسلامية"],"ثالث"],
+    [t,"فاطمة علي حسين",["القرآن الكريم"],"رابع"],
+    [t,"راوية محمد عبدالله",["القرآن الكريم"],"خامس"],
+    [t,"أحلام محمد صالح",["القرآن الكريم"],"سادس"],
+    [t,"عفاف عبدالله بن",["القرآن الكريم"],"سابع"],
+    [t,"منى محمد أحمد",["القرآن الكريم"],"ثامن"],
+    [t,"هدى السيد",["القرآن الكريم"],"تاسع"],
+    [t,"أميرة محمد",["التربية الإسلامية"],"رابع"],
+    [t,"ثمار أحمد",["التربية الإسلامية"],"خامس"],
+    [t,"ليلى عبدة",["التربية الإسلامية"],"خامس"],
+    [t,"آيات عيدروس",["التربية الإسلامية"],"سادس"],
+    [t,"حسن محسن",["التربية الإسلامية"],"سابع"],
+    [t,"ميادة مثنى",["التربية الإسلامية"],"ثامن"],
+    [t,"إيلين علي",["التربية الإسلامية"],"تاسع"],
+    [t,"لويزا نصر",["اللغة العربية"],"ثالث"],
+    [t,"إجلال أحمد",["اللغة العربية"],"ثالث"],
+    [t,"منى محمد الأكوع",["اللغة العربية"],"ثالث"],
+    [t,"لمياء محمد الكود",["اللغة العربية"],"ثالث"],
+    [t,"نظرة عبد ربه",["اللغة العربية"],"رابع"],
+    [t,"شموس أحمد",["اللغة العربية"],"خامس"],
+    [t,"سمية علي",["اللغة العربية"],"سادس"],
+    [t,"أمل علي السكران",["اللغة العربية"],"سابع"],
+    [t,"أحلام محمد باذويغ",["اللغة العربية"],"تاسع"],
+    [t,"شيماء عثمان",["اللغة الإنجليزية"],"سابع"],
+    [t,"تغريد قيصر",["اللغة الإنجليزية"],"ثامن"],
+    [t,"هناء عبد الرشيد",["اللغة الإنجليزية"],"تاسع"],
+    [t,"ملكة محمد",["العلوم"],"أول"],
+    [t,"انتصار محمد الدرويش",["العلوم"],"أول"],
+    [t,"شذى زاهر",["الرياضيات"],"ثاني"],
+    [t,"نادية أحمد",["الرياضيات"],"ثالث"],
+    [t,"ذكرى أنور",["الرياضيات"],"رابع"],
+    [t,"نصر هاشم",["الرياضيات"],"رابع"],
+    [t,"وفاء منصور",["الرياضيات"],"رابع"],
+    [t,"أسماء أحمد",["الرياضيات"],"خامس"],
+    [t,"مها عبدالله",["الرياضيات"],"سادس"],
+    [t,"صمود ولي الدين",["الرياضيات"],"سابع"],
+    [t,"إلياس عبد الرحمن",["الرياضيات"],"ثامن"],
+    [t,"راجينا عبدالله",["العلوم"],"أول"],
+    [t,"انتصار محمد دبوان",["العلوم"],"أول"],
+    [t,"لمياء محمد",["العلوم","الاجتماعيات"],"ثالث"],
+    [t,"شيماء أشرف",["العلوم","الاجتماعيات"],"رابع"],
+    [t,"سارة عبد الكريم",["العلوم"],"خامس"],
+    [t,"لواحظ أحمد",["العلوم"],"سادس"],
+    [t,"عائدة جعفر باذيب",["العلوم"],"سابع"],
+    [t,"سلوى سعيد باعباد",["العلوم"],"ثامن"],
+    [t,"دعاء محمد باخوذ",["العلوم"],"تاسع"],
+    [t,"إيمان منير الهندي",["الاجتماعيات"],"خامس"],
+    [t,"عدنان عبدة",["الاجتماعيات"],"سادس"],
+    [t,"أميرة حسن",["الاجتماعيات"],"سابع"],
+    [t,"مختار محمد",["الاجتماعيات"],"ثامن"],
+    [t,"فريدة عبد ربه",["الاجتماعيات"],"ثامن"],
+    [t,"أحمد طالب",["الاجتماعيات"],"تاسع"],
+    // ثانوية البيحاني (بدون ازدواج أسماء)[span_2](start_span)[span_2](end_span)
+    [b,"مراد صالح",["القرآن الكريم"],"أولى"],
+    [b,"جمال محمد مبارك",["التربية الإسلامية"],"أول"],
+    [b,"ردفان صالح",["التربية الإسلامية"],"أول"],
+    [b,"رشا أحمد",["اللغة العربية"],"أول"],
+    [b,"فاتن عبدة",["اللغة العربية"],"ثاني"],
+    [b,"ناهد شرف",["اللغة العربية"],"ثالث"],
+    [b,"سعيد العمودي",["اللغة الإنجليزية"],"أول"],
+    [b,"أسماء خليل",["اللغة الإنجليزية"],"ثاني"],
+    [b,"سماح الأشول",["اللغة الإنجليزية"],"ثالث"],
+    [b,"عادل سعيد",["الرياضيات"],"أولى"],
+    [b,"سحر عاصم",["الرياضيات"],"ثاني"],
+    [b,"محفوظة محمد",["الرياضيات"],"ثاني"],
+    [b,"عبدة هادي",["الرياضيات"],"ثالث"],
+    [b,"عيدروس محمد",["الرياضيات"],"ثالث"],
+    [b,"عبدالله محسن",["الفيزياء"],"أولى"],
+    [b,"الطاف عبدالملك",["الفيزياء"],"ثاني"],
+    [b,"أريد عبدة",["الفيزياء"],"ثالث"],
+    [b,"وجدي حسين",["الكيمياء"],"أولى"],
+    [b,"أحلام فريد",["الكيمياء"],"أولى"],
+    [b,"نواف هاشم",["الكيمياء"],"ثاني"],
+    [b,"ابتهال سالم",["الكيمياء"],"ثالث"],
+    [b,"ريام وسيم",["الأحياء"],"أولى"],
+    [b,"لينا عبدالله ميسري",["الأحياء"],"أولى"],
+    [b,"حنان بكار",["الأحياء"],"ثاني"],
+    [b,"نجوان عبدالله",["الأحياء"],"ثالث"],
+    [b,"آسيا أحمد",["الجغرافيا"],"أول"],
+    [b,"أحلام شريف",["التاريخ","مجتمع"],"أول"],
+    [b,"أزهار عبدالله",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [b,"أمل علي محسن",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
+    [b,"وفاء صالح",["القرآن الكريم","التربية الإسلامية"],"ثالث"],
+    [b,"وفاء عبد القادر",["القرآن الكريم"],"رابع"],
+    [b,"سمية حسن",["القرآن الكريم","التربية الإسلامية"],"خامس"],
+    [b,"سحر أحمد",["القرآن الكريم"],"سادس"],
+    [b,"سمر علي",["القرآن الكريم"],"سابع"],
+    [b,"أمل محمد",["القرآن الكريم"],"أول"],
+    [b,"عبدالله عبد الله",["القرآن الكريم"],"ثاني"],
+    [b,"ليلى أحمد محمد",["القرآن الكريم"],"ثالث"],
+    [b,"وداد أحمد",["التربية الإسلامية"],"سادس"]
   ];
-  return rows.map((r,i)=>normRec({id:"seed_"+(i+1),school:r[0],teacher:r[1],subjects:r[2],grade:r[3],months:emptyM()}));
+  return rows.map((r,i)=>normRec({id:"seed_tb_"+(i+1),school:r[0],teacher:r[1],subjects:r[2],grade:r[3],months:emptyM()}));
 }
 
 function defDb(){
   return{
     schools:[
-      {name:"مدرسة بازرعة",pass:"5555",canAddTeachers:false},
-      {name:"مدرسة البيحاني أساسي بنات",pass:"2026",canAddTeachers:false},
-      {name:"مدرسة ثانوية باكثير للبنات",pass:"2027",canAddTeachers:false},
-      {name:"ثانوية أبان بنات",pass:"2028",canAddTeachers:false},
-      {name:"الغرباني الأساسية بنات",pass:"2029",canAddTeachers:false}
+      {name:"مدرسة الطويلة الأساسية بنات",pass:"2026",canAddTeachers:false},
+      {name:"ثانوية البيحاني",pass:"2027",canAddTeachers:false}
     ],
     records:{wasail:seedWasail(),sources:[],lab:[]}
   };
@@ -578,7 +449,7 @@ function mergeSeed(d){
   const toArr=x=>Array.isArray(x)?x.map(r=>normRec(r)):x&&typeof x==="object"?Object.entries(x).map(([k,v])=>normRec({id:v.id||k,...v})):[];
   const records={wasail:toArr(d.records?.wasail||d.wasail),sources:toArr(d.records?.sources||d.sources),lab:toArr(d.records?.lab||d.lab)};
   seedWasail().forEach(sr=>{
-    if(!records.wasail.some(r=>norm(r.school)===norm(sr.school)&&norm(r.teacher)===norm(sr.teacher)&&norm(r.grade)===norm(sr.grade)&&parseSubs(r).some(s=>parseSubs(sr).includes(s))))records.wasail.push(sr);
+    if(!records.wasail.some(r=>norm(r.school)===norm(sr.school)&&norm(r.teacher)===norm(sr.teacher)))records.wasail.push(sr);
   });
   return{schools,records};
 }
@@ -589,8 +460,35 @@ function clearPend(){try{localStorage.removeItem(PEND_KEY)}catch(e){}}
 function hasPend(){try{return localStorage.getItem(PEND_KEY)==="1"}catch(e){return false}}
 
 let db=mergeSeed(loadLocal()||defDb());
-let curSchool="",curSDept="wasail",curADept="wasail",editAId=null,editSId=null,barChart=null,pieChart=null,isSyncing=false;
+let curSchool="",curSDept="wasail",curADept="wasail",editAId=null,editSId=null,topPriorityId=null,barChart=null,pieChart=null,isSyncing=false;
 
+function updateTeacherSuggestions(context="pub"){
+  const dl=document.getElementById("teachersDl");
+  if(!dl)return;
+  let activeSchool="";
+  if(context==="school"){
+    activeSchool=curSchool;
+  }else if(context==="admin"){
+    activeSchool=document.getElementById("aSchool")?.value||"";
+  }else{
+    activeSchool=document.getElementById("pubSchool")?.value||"ALL";
+  }
+  const activeIsRestricted=isRestrictedSchool(activeSchool);
+  const tSet=new Set();
+  ["wasail","sources","lab"].forEach(k=>{
+    (db.records[k]||[]).forEach(r=>{
+      if(!r.teacher)return;
+      if(isRestrictedSchool(r.school)){
+        if(activeIsRestricted&&norm(r.school)===norm(activeSchool)){
+          tSet.add(r.teacher);
+        }
+      }else{
+        tSet.add(r.teacher);
+      }
+    });
+  });
+  dl.innerHTML=[...tSet].sort((a,b)=>a.localeCompare(b,"ar")).map(n=>`<option value="${esc(n)}"></option>`).join("");
+}
 function setBadge(t,err=false){const e=document.getElementById("dbBadge");if(e){e.textContent=t;e.style.color=err?"#fca5a5":"#fef08a"}}
 
 async function syncCloud(alertUser=false){
@@ -640,6 +538,7 @@ async function pushCloud(silent=true){
     setBadge("⚡ محفوظ محلياً • سيُرفع تلقائياً",true);
   }
 }
+
 function initSelects(){
   const gOpts=`<option value="ALL">كل الصفوف</option>`+GRADES.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
   const gPlain=`<option value="">-- اختر الصف --</option>`+GRADES.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
@@ -662,11 +561,7 @@ function initSelects(){
     const el=document.getElementById(id);if(!el)return;const prev=el.value;el.innerHTML=html;if([...el.options].some(o=>o.value===prev))el.value=prev;
   });
   loadPassVal();
-
-  const tSet=new Set();
-  ["wasail","sources","lab"].forEach(k=>(db.records[k]||[]).forEach(r=>{if(r.teacher)tSet.add(r.teacher)}));
-  const dl=document.getElementById("teachersDl");
-  if(dl)dl.innerHTML=[...tSet].sort((a,b)=>a.localeCompare(b,"ar")).map(n=>`<option value="${esc(n)}"></option>`).join("");
+  updateTeacherSuggestions(!document.getElementById("sec-admin")?.classList.contains("hidden")?"admin":!document.getElementById("sec-school")?.classList.contains("hidden")?"school":"pub");
 }
 
 function renderMonthsUI(boxId,prefix,vals=emptyM()){
@@ -720,13 +615,21 @@ function validateTeacherConstraints(dept,school,teacher,grade,subs,months,ignore
 
 function setSubs(p,r){const s=parseSubs(r).slice(0,MAX_SUB);[1,2].forEach((i,idx)=>{const el=document.getElementById(p+"Sub"+i);if(el)el.value=s[idx]||""});const el3=document.getElementById(p+"Sub3");if(el3)el3.value=""}
 const pills=r=>parseSubs(r).slice(0,MAX_SUB).map(s=>`<span class="pill" style="background:${subColor(s)}">${esc(s)}</span>`).join(" ")||"-";
-const sortR=list=>[...list].sort((a,b)=>subPrio(a.subject)-subPrio(b.subject)||String(a.teacher).localeCompare(String(b.teacher),"ar"));
+const sortR=list=>[...list].sort((a,b)=>{
+  if(topPriorityId){
+    if(String(a.id)===String(topPriorityId))return -1;
+    if(String(b.id)===String(topPriorityId))return 1;
+  }
+  return subPrio(a.subject)-subPrio(b.subject)||String(a.teacher).localeCompare(String(b.teacher),"ar");
+});
 
 function showSec(name){
   ["sec-pub","sec-admin-login","sec-school-login","sec-school","sec-admin"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
   const map={pub:"sec-pub",adminLogin:"sec-admin-login",schoolLogin:"sec-school-login",school:"sec-school",admin:"sec-admin"};
   document.getElementById(map[name]||"sec-pub")?.classList.remove("hidden");
-  if(name==="pub")renderPublic();
+  if(name==="pub"){updateTeacherSuggestions("pub");renderPublic()}
+  else if(name==="school"){updateTeacherSuggestions("school")}
+  else if(name==="admin"){updateTeacherSuggestions("admin")}
 }
 function toggleBox(id,fn){const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden");if(!el.classList.contains("hidden")&&fn)fn()}
 
@@ -752,6 +655,7 @@ function openSchoolWS(name){
   const allowed=Boolean(s?.canAddTeachers);
   document.getElementById("schoolFormCard").classList.toggle("hidden",!allowed);
   document.getElementById("schoolPermInfo").textContent=allowed?"✅ صلاحية إضافة وتعديل المعلمين مفعّلة لمدرستك (حد أقصى مادتان لكل معلم).":"عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو).";
+  updateTeacherSuggestions("school");
   setSchoolDept(curSDept);
 }
 function logoutSchool(){curSchool="";resetSchoolForm();showSec("pub")}
@@ -786,14 +690,23 @@ async function saveSchoolRec(){
   if(errMsg){msg.innerHTML=`<div class="err">${esc(errMsg)}</div>`;return}
 
   const list=db.records[curSDept]||(db.records[curSDept]=[]);
+  let savedId=null;
   if(editSId){
     const i=list.findIndex(x=>x.id===editSId);
-    if(i>-1)list[i]=normRec({id:list[i].id,school:curSchool,teacher,subjects:finalSubs,grade,months});
+    if(i>-1){
+      const updated=normRec({id:list[i].id,school:curSchool,teacher,subjects:finalSubs,grade,months});
+      list.splice(i,1);
+      list.unshift(updated);
+      savedId=updated.id;
+    }
     msg.innerHTML=`<div class="ok">تم حفظ التعديل.</div>`;
   }else{
-    list.push(normRec({school:curSchool,teacher,subjects:finalSubs,grade,months}));
+    const created=normRec({school:curSchool,teacher,subjects:finalSubs,grade,months});
+    list.unshift(created);
+    savedId=created.id;
     msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
   }
+  topPriorityId=savedId;
   resetSchoolForm();initSelects();renderSchoolTable();renderPublic();
   await pushCloud(false);
 }
@@ -838,6 +751,7 @@ function editAdminRec(d,id){
   const r=(db.records[d]||[]).find(x=>x.id===id);if(!r)return;
   editAId=id;initSelects();
   document.getElementById("aSchool").value=r.school;document.getElementById("aTeacher").value=r.teacher;document.getElementById("aGrade").value=fixGrade(r.grade);
+  updateTeacherSuggestions("admin");
   setSubs("a",r);renderMonthsUI("aMonths","a",r.months);
   document.getElementById("aFormTitle").textContent="✏️ تعديل سجل: "+r.teacher;
   document.getElementById("aCancelBtn").classList.remove("hidden");
@@ -851,7 +765,7 @@ function resetAdminForm(){
   document.getElementById("aMsg").innerHTML="";renderMonthsUI("aMonths","a",emptyM());
 }
 async function saveAdminRec(){
-  const school=fixSchool(document.getElementById("aSchool").value)||"مدرسة بازرعة",teacher=document.getElementById("aTeacher").value.trim(),msg=document.getElementById("aMsg");
+  const school=fixSchool(document.getElementById("aSchool").value)||"مدرسة الطويلة الأساسية بنات",teacher=document.getElementById("aTeacher").value.trim(),msg=document.getElementById("aMsg");
   if(!teacher){msg.innerHTML=`<div class="err">اكتب اسم المعلم.</div>`;return}
   const subs=readSubs("a");
   if(subs.length>2){msg.innerHTML=`<div class="err">لا يُسمح بإضافة أكثر من مادتين للمعلم في أي مرحلة.</div>`;return}
@@ -862,14 +776,23 @@ async function saveAdminRec(){
   if(errMsg){msg.innerHTML=`<div class="err">${esc(errMsg)}</div>`;return}
 
   const list=db.records[curADept]||(db.records[curADept]=[]);
+  let savedId=null;
   if(editAId){
     const i=list.findIndex(x=>x.id===editAId);
-    if(i>-1)list[i]=normRec({id:list[i].id,school,teacher,subjects:finalSubs,grade,months});
+    if(i>-1){
+      const updated=normRec({id:list[i].id,school,teacher,subjects:finalSubs,grade,months});
+      list.splice(i,1);
+      list.unshift(updated);
+      savedId=updated.id;
+    }
     msg.innerHTML=`<div class="ok">تم حفظ التعديلات بنجاح.</div>`;
   }else{
-    list.push(normRec({school,teacher,subjects:finalSubs,grade,months}));
+    const created=normRec({school,teacher,subjects:finalSubs,grade,months});
+    list.unshift(created);
+    savedId=created.id;
     msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
   }
+  topPriorityId=savedId;
   resetAdminForm();initSelects();renderAdminTable();renderPublic();
   if(!document.getElementById("chartsBox")?.classList.contains("hidden"))renderCharts();
   await pushCloud(false);
@@ -877,6 +800,7 @@ async function saveAdminRec(){
 async function delAdminRec(d,id){
   if(!confirm("حذف هذا السجل نهائياً؟"))return;
   db.records[d]=(db.records[d]||[]).filter(x=>x.id!==id);
+  if(topPriorityId===id)topPriorityId=null;
   if(editAId===id)resetAdminForm();initSelects();renderAdminTable();renderPublic();
   await pushCloud(false);
 }
