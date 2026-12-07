@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>منظومة الوسائل والمصادر والمختبر - تربية صيرة</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -112,6 +113,76 @@
       padding: 15px;
       margin-bottom: 16px;
     }
+    .permissions-box {
+      background: #fffbeb;
+      border: 2px solid #d97706;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 16px;
+    }
+    .charts-box {
+      background: #ffffff;
+      border: 2px solid #4f46e5;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 18px rgba(79,70,229,0.08);
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+      margin-bottom: 14px;
+    }
+    .chart-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .chart-card h4 {
+      margin: 0 0 8px;
+      color: #1e3a8a;
+      font-size: 14px;
+    }
+    .pct-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: bold;
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+    .school-perm-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .perm-badge-on {
+      background: #dcfce7;
+      color: #166534;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .perm-badge-off {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+    }
     label {
       display: block;
       font-size: 13px;
@@ -136,6 +207,13 @@
     }
     .btn-secondary {
       background: #0f766e;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-chart {
+      background: #4f46e5;
       color: #fff;
       border: none;
       font-weight: bold;
@@ -563,6 +641,16 @@
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
               <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
             </select>
           </div>
           <div>
@@ -595,6 +683,7 @@
         <div id="publicComparisonTableWrap"></div>
       </div>
     </div>
+
     <div id="adminLoginSection" class="modal-card hidden">
       <h2 style="margin-top:0;color:#1e3a8a;text-align:center;">تسجيل دخول الأدمن</h2>
       <label>كلمة مرور الأدمن</label>
@@ -631,8 +720,125 @@
           <button type="button" id="schoolTabBtn-lab" class="dept-tab-btn" onclick="switchSchoolDept('lab')">المختبر المدرسي</button>
         </div>
 
-        <div class="banner-info">
-          عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو). إضافة المعلمين وتعديل بياناتهم تتم من خلال لوحة تحكم الأدمن.
+        <div id="schoolPermissionNotice" class="banner-info">
+          عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو).
+        </div>
+      </div>
+
+      <div id="schoolAddTeacherCard" class="box-card hidden" style="border-color:#0f766e;">
+        <h3 id="schoolFormHeading" style="margin-top:0;color:#0f766e;">➕ إضافة معلم جديد واستخدامه في المدرسة</h3>
+        <div class="two-col">
+          <div>
+            <label>اسم المعلم</label>
+            <input type="text" id="schoolTeacherNameInput" placeholder="اكتب اسم المعلم">
+          </div>
+          <div>
+            <label>الصف / المرحلة الدراسية</label>
+            <select id="schoolTeacherGradeInput">
+              <option value="">-- اختر الصف --</option>
+              <option value="الأول الأساسي">الأول الأساسي</option>
+              <option value="الثاني الأساسي">الثاني الأساسي</option>
+              <option value="الثالث الأساسي">الثالث الأساسي</option>
+              <option value="الرابع الأساسي">الرابع الأساسي</option>
+              <option value="الخامس الأساسي">الخامس الأساسي</option>
+              <option value="السادس الأساسي">السادس الأساسي</option>
+              <option value="السابع الأساسي">السابع الأساسي</option>
+              <option value="الثامن الأساسي">الثامن الأساسي</option>
+              <option value="التاسع الأساسي">التاسع الأساسي</option>
+              <option value="الأول الثانوي">الأول الثانوي</option>
+              <option value="الثاني الثانوي">الثاني الثانوي</option>
+              <option value="الثالث الثانوي">الثالث الثانوي</option>
+            </select>
+          </div>
+        </div>
+        <div class="three-col">
+          <div>
+            <label>المادة الأولى (أساسي)</label>
+            <select id="schoolTeacherSubject1">
+              <option value="">-- اختر المادة الأولى --</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
+            </select>
+          </div>
+          <div>
+            <label>المادة الثانية (اختياري)</label>
+            <select id="schoolTeacherSubject2">
+              <option value="">-- بدون مادة ثانية --</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
+            </select>
+          </div>
+          <div>
+            <label>المادة الثالثة (اختياري)</label>
+            <select id="schoolTeacherSubject3">
+              <option value="">-- بدون مادة ثالثة --</option>
+              <option value="القرآن الكريم">القرآن الكريم</option>
+              <option value="التربية الإسلامية">التربية الإسلامية</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="العلوم">العلوم</option>
+              <option value="الاجتماعيات">الاجتماعيات</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="الحاسوب">الحاسوب</option>
+              <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="icon-card" style="margin-bottom:12px;">
+          <div class="icon-title">عدد الاستخدام الشهري (سبتمبر - مايو)</div>
+          <div id="schoolMonthsContainer" class="months-list"></div>
+          <div id="schoolMonthsTotalBar" class="months-total-bar"></div>
+        </div>
+
+        <div id="schoolFormMsg"></div>
+        <div class="header-actions">
+          <button type="button" id="schoolSubmitBtn" class="btn-secondary" onclick="saveTeacherFromSchool()">حفظ المعلم واستخدامه</button>
+          <button type="button" id="schoolCancelEditBtn" class="btn-warn hidden" onclick="cancelSchoolEdit()">إلغاء التعديل</button>
         </div>
       </div>
 
@@ -648,6 +854,8 @@
           <h2 style="margin:0;color:#1e3a8a;font-size:18px;">لوحة تحكم الأدمن - إدارة المدارس والمعلمين ومرات الاستخدام</h2>
           <div class="header-actions">
             <button type="button" class="btn-secondary" onclick="toggleQuickUsagePanel()">📊 أيقونة تسجيل مرات الاستخدام</button>
+            <button type="button" class="btn-warn" onclick="toggleSchoolPermissionsPanel()">🔐 صلاحية إضافة المعلمين للمدارس</button>
+            <button type="button" class="btn-chart" onclick="toggleAdminChartsPanel()">📈 الرسم البياني والنسب المئوية</button>
             <button type="button" class="btn-secondary" onclick="syncFromFirebase(true)">مزامنة فورية الآن</button>
             <button type="button" class="btn-danger" onclick="logoutAdmin()">خروج من الأدمن</button>
           </div>
@@ -673,6 +881,38 @@
             <div id="schoolPassMsg"></div>
           </div>
         </div>
+      </div>
+
+      <div id="schoolPermissionsPanel" class="permissions-box hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;color:#92400e;">🔐 التحكم بالسماح لكل مدرسة بإضافة معلميها مع استخدامهم</h3>
+          <button type="button" class="btn-danger" style="width:auto;margin-bottom:0;padding:6px 12px;" onclick="toggleSchoolPermissionsPanel()">إغلاق</button>
+        </div>
+        <div class="hint">فعّل أو عطّل صلاحية كل مدرسة لإضافة معلميها وبيانات استخدامهم مباشرة من بوابة المدرسة.</div>
+        <div id="schoolPermissionsListWrap"></div>
+      </div>
+
+      <div id="adminChartsPanel" class="charts-box hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;color:#3730a3;">📈 الرسم البياني الحديث والنسبة المئوية لاستخدام كل مدرسة (الوسائل • المصادر • المختبر)</h3>
+          <button type="button" class="btn-danger" style="width:auto;margin-bottom:0;padding:6px 12px;" onclick="toggleAdminChartsPanel()">إغلاق الرسوم</button>
+        </div>
+        <div id="adminChartsSummaryBanner" class="banner-info"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h4>📊 مقارنة الاستخدام الإجمالي للمدارس (عمودي حديث)</h4>
+            <canvas id="schoolsTotalBarChart" height="220"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>🥧 النسبة المئوية لحصة كل مدرسة من إجمالي الاستخدام</h4>
+            <canvas id="schoolsShareDoughnutChart" height="220"></canvas>
+          </div>
+          <div class="chart-card" style="grid-column: 1 / -1;">
+            <h4>🧩 توزيع الاستخدام حسب الأقسام (الوسائل • المصادر • المختبر) لكل مدرسة</h4>
+            <canvas id="schoolsDeptStackedChart" height="140"></canvas>
+          </div>
+        </div>
+        <div id="adminSchoolPercentagesTableWrap"></div>
       </div>
 
       <div id="quickUsagePanel" class="usage-box hidden">
@@ -781,6 +1021,16 @@
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
               <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
             </select>
           </div>
           <div>
@@ -796,6 +1046,16 @@
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
               <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
             </select>
           </div>
           <div>
@@ -811,6 +1071,16 @@
               <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
               <option value="الحاسوب">الحاسوب</option>
               <option value="التربية البدنية">التربية البدنية</option>
+              <option value="الفيزياء">الفيزياء</option>
+              <option value="الكيمياء">الكيمياء</option>
+              <option value="الأحياء">الأحياء</option>
+              <option value="الجغرافيا">الجغرافيا</option>
+              <option value="التاريخ">التاريخ</option>
+              <option value="علم النفس">علم النفس</option>
+              <option value="الفلسفة">الفلسفة</option>
+              <option value="المنطق">المنطق</option>
+              <option value="اللغة الفرنسية">اللغة الفرنسية</option>
+              <option value="الاجتماع والاقتصاد">الاجتماع والاقتصاد</option>
             </select>
           </div>
         </div>
@@ -874,7 +1144,17 @@
       "الاجتماعيات",
       "اللغة الإنجليزية",
       "الحاسوب",
-      "التربية البدنية"
+      "التربية البدنية",
+      "الفيزياء",
+      "الكيمياء",
+      "الأحياء",
+      "الجغرافيا",
+      "التاريخ",
+      "علم النفس",
+      "الفلسفة",
+      "المنطق",
+      "اللغة الفرنسية",
+      "الاجتماع والاقتصاد"
     ];
 
     const SUBJECT_LIGHT_COLORS = {
@@ -886,7 +1166,17 @@
       "الاجتماعيات": "#ffedd5",
       "اللغة الإنجليزية": "#ccfbf1",
       "الحاسوب": "#e0e7ff",
-      "التربية البدنية": "#fef3c7"
+      "التربية البدنية": "#fef3c7",
+      "الفيزياء": "#e0e7ff",
+      "الكيمياء": "#fce7f3",
+      "الأحياء": "#dcfce7",
+      "الجغرافيا": "#fef9c3",
+      "التاريخ": "#ffedd5",
+      "علم النفس": "#ede9fe",
+      "الفلسفة": "#ccfbf1",
+      "المنطق": "#e0f2fe",
+      "اللغة الفرنسية": "#fef3c7",
+      "الاجتماع والاقتصاد": "#e2e8f0"
     };
 
     const FALLBACK_SUBJECT_COLORS = [
@@ -989,6 +1279,12 @@
       if (norm.includes("بازرعه") || norm.includes("بازرعة")) {
         return "مدرسة بازرعة";
       }
+      if (norm.includes("البيحاني")) {
+        return "مدرسة البيحاني أساسي بنات";
+      }
+      if (norm.includes("باكثير")) {
+        return "مدرسة ثانوية باكثير للبنات";
+      }
       return clean;
     }
 
@@ -1024,17 +1320,209 @@
       return LIGHT_SCHOOL_COLORS[idx % LIGHT_SCHOOL_COLORS.length];
     }
 
+    function mapGradeLabel(rawGrade) {
+      const g = normalizeArabicText(rawGrade);
+      if (!g) return "السابع الأساسي";
+      if (g.includes("اول") && g.includes("ثان")) return "الأول الثانوي";
+      if (g.includes("ثاني") && g.includes("ثان")) return "الثاني الثانوي";
+      if (g.includes("ثالث") && g.includes("ثان")) return "الثالث الثانوي";
+      if (g.includes("اول") || g === "1") return "الأول الأساسي";
+      if (g.includes("ثاني") || g === "2") return "الثاني الأساسي";
+      if (g.includes("ثالث") || g === "3") return "الثالث الأساسي";
+      if (g.includes("رابع") || g === "4") return "الرابع الأساسي";
+      if (g.includes("خامس") || g === "5") return "الخامس الأساسي";
+      if (g.includes("سادس") || g === "6") return "السادس الأساسي";
+      if (g.includes("سابع") || g === "7") return "السابع الأساسي";
+      if (g.includes("ثامن") || g === "8") return "الثامن الأساسي";
+      if (g.includes("تاسع") || g === "9") return "التاسع الأساسي";
+      return String(rawGrade).trim();
+    }
+
+    function createSeededWasailRecords() {
+      const schoolBayhani = "مدرسة البيحاني أساسي بنات";
+      const schoolBakathir = "مدرسة ثانوية باكثير للبنات";
+      const rows = [
+        // البيحاني أساسي بنات
+        [schoolBayhani, "وفاء احمد سالم", ["القرآن الكريم", "التربية الإسلامية"], "الثاني الأساسي"],
+        [schoolBayhani, "رأفت امين عبدالحميد", ["القرآن الكريم", "التربية الإسلامية"], "الثالث الأساسي"],
+        [schoolBayhani, "تهاني احمد علي", ["القرآن الكريم", "التربية الإسلامية"], "الثالث الأساسي"],
+        [schoolBayhani, "لمياء عبدالرحمن", ["القرآن الكريم"], "الرابع الأساسي"],
+        [schoolBayhani, "سعاد عبود", ["القرآن الكريم"], "الخامس الأساسي"],
+        [schoolBayhani, "افراح طاهر احمد", ["القرآن الكريم"], "السادس الأساسي"],
+        [schoolBayhani, "محمد احمد محمد", ["القرآن الكريم", "التربية الإسلامية"], "الثامن الأساسي"],
+        [schoolBayhani, "مرفت الخضر علي", ["التربية الإسلامية"], "الرابع الأساسي"],
+        [schoolBayhani, "رائدة محمد معروف", ["التربية الإسلامية"], "الخامس الأساسي"],
+        [schoolBayhani, "امة السلام حسين", ["التربية الإسلامية"], "السادس الأساسي"],
+        [schoolBayhani, "خالد طه احمد", ["التربية الإسلامية"], "السابع الأساسي"],
+        [schoolBayhani, "نفين عبدالحميد عبدالله", ["التربية الإسلامية"], "التاسع الأساسي"],
+        [schoolBayhani, "لينا جميل علي التركي", ["اللغة العربية", "العلوم"], "الأول الأساسي"],
+        [schoolBayhani, "رحاب امين سلام علي", ["اللغة العربية", "العلوم"], "الأول الأساسي"],
+        [schoolBayhani, "وجدان محمد عوض", ["اللغة العربية", "العلوم"], "الأول الأساسي"],
+        [schoolBayhani, "الهام احمد عبدالله قحطان", ["اللغة العربية", "العلوم"], "الثاني الأساسي"],
+        [schoolBayhani, "ابتهال علي محمد قيسان", ["اللغة العربية", "العلوم"], "الثاني الأساسي"],
+        [schoolBayhani, "نسيم قاسم احمد علي", ["اللغة العربية", "العلوم"], "الثاني الأساسي"],
+        [schoolBayhani, "منى احمد حسن العيدروس", ["اللغة العربية", "العلوم"], "الثالث الأساسي"],
+        [schoolBayhani, "سهير محمد عبدالله عوض", ["اللغة العربية", "العلوم"], "الثالث الأساسي"],
+        [schoolBayhani, "فاطمة شبير علي بيار", ["اللغة العربية", "العلوم"], "الثالث الأساسي"],
+        [schoolBayhani, "ازهار ناصر مثنى", ["اللغة العربية"], "الرابع الأساسي"],
+        [schoolBayhani, "فنون علي أحمد", ["اللغة العربية"], "الرابع الأساسي"],
+        [schoolBayhani, "نهلة محمد عبدة", ["اللغة العربية"], "الرابع الأساسي"],
+        [schoolBayhani, "جميلة عبدالله", ["اللغة العربية"], "الخامس الأساسي"],
+        [schoolBayhani, "عفران عز الدين", ["اللغة العربية"], "الخامس الأساسي"],
+        [schoolBayhani, "ميناز ناصر حسن", ["اللغة العربية"], "السادس الأساسي"],
+        [schoolBayhani, "فاتن سعيد علي احمد", ["اللغة العربية"], "السابع الأساسي"],
+        [schoolBayhani, "منى بدر علي", ["اللغة العربية"], "الثامن الأساسي"],
+        [schoolBayhani, "ذكرى جمال محمد", ["اللغة العربية"], "التاسع الأساسي"],
+        [schoolBayhani, "سعاد يحي محمد", ["اللغة الإنجليزية"], "السابع الأساسي"],
+        [schoolBayhani, "لمياء محمد صالح", ["اللغة الإنجليزية"], "الثامن الأساسي"],
+        [schoolBayhani, "هيفاء مهدي", ["اللغة الإنجليزية"], "التاسع الأساسي"],
+        [schoolBayhani, "سيما مثنى", ["الرياضيات"], "الأول الأساسي"],
+        [schoolBayhani, "زمزم عبيد عوض", ["الرياضيات"], "الأول الأساسي"],
+        [schoolBayhani, "نجلاء مهدي", ["الرياضيات"], "الثاني الأساسي"],
+        [schoolBayhani, "صلاح محمد هزاع جازم", ["الرياضيات"], "الثالث الأساسي"],
+        [schoolBayhani, "مواهب عبدالرحمن", ["الرياضيات"], "الرابع الأساسي"],
+        [schoolBayhani, "اميرة مقبل علي مقبل", ["الرياضيات"], "الخامس الأساسي"],
+        [schoolBayhani, "انتصار عثمان قاسم", ["الرياضيات"], "السادس الأساسي"],
+        [schoolBayhani, "اقدار ناصر سعد", ["الرياضيات"], "السابع الأساسي"],
+        [schoolBayhani, "فاطمة عبدالغفور زين", ["الرياضيات"], "الثامن الأساسي"],
+        [schoolBayhani, "وجدي محمد أحمد", ["الرياضيات"], "التاسع الأساسي"],
+        [schoolBayhani, "فريال سالم", ["العلوم"], "الرابع الأساسي"],
+        [schoolBayhani, "سمرقند عبدالله احمد", ["العلوم"], "الخامس الأساسي"],
+        [schoolBayhani, "احلام محمد عبدالله الكري", ["العلوم"], "السادس الأساسي"],
+        [schoolBayhani, "فاطمة باصمد", ["العلوم"], "السابع الأساسي"],
+        [schoolBayhani, "نوال حامد حسن", ["العلوم"], "الثامن الأساسي"],
+        [schoolBayhani, "هيفاء باحشوان", ["العلوم"], "التاسع الأساسي"],
+        [schoolBayhani, "بهجت أبراهيم السيد", ["التربية البدنية"], "الثالث الأساسي"],
+        [schoolBayhani, "افتكار سالم مجمل", ["الاجتماعيات"], "الخامس الأساسي"],
+        [schoolBayhani, "اسيلة عبدة احمد", ["الاجتماعيات"], "السادس الأساسي"],
+        [schoolBayhani, "عفان ابوبكر احمد طرموم", ["الاجتماعيات"], "السادس الأساسي"],
+        [schoolBayhani, "يسرى مصطفى عبدالله", ["الاجتماعيات"], "السابع الأساسي"],
+        [schoolBayhani, "ناهد هاشم فقير يسلم", ["الاجتماعيات"], "التاسع الأساسي"],
+        [schoolBayhani, "منى محمد عبدالواحد", ["الحاسوب"], "التاسع الأساسي"],
+
+        // ثانوية باكثير للبنات
+        [schoolBakathir, "عفاف طاهر احمد", ["القرآن الكريم"], "الأول الثانوي"],
+        [schoolBakathir, "انس ناصر عزيز", ["القرآن الكريم"], "الأول الثانوي"],
+        [schoolBakathir, "منال علي محمد", ["القرآن الكريم"], "الثاني الثانوي"],
+        [schoolBakathir, "انيسة هادي حسن", ["القرآن الكريم"], "الثالث الثانوي"],
+        [schoolBakathir, "يسرى سعيد محمد", ["القرآن الكريم"], "الثالث الثانوي"],
+        [schoolBakathir, "منال احمد عبدالله", ["التربية الإسلامية"], "الأول الثانوي"],
+        [schoolBakathir, "سماح محمود سعيد", ["التربية الإسلامية"], "الثاني الثانوي"],
+        [schoolBakathir, "صابر عبدة عبدالله", ["التربية الإسلامية"], "الثاني الثانوي"],
+        [schoolBakathir, "سماح محمد قاسم", ["التربية الإسلامية"], "الثالث الثانوي"],
+        [schoolBakathir, "فاطمة محمد سالم", ["اللغة العربية"], "الأول الثانوي"],
+        [schoolBakathir, "هدى علوي ناجي", ["اللغة العربية"], "الأول الثانوي"],
+        [schoolBakathir, "رضية عبدالوهاب", ["اللغة العربية"], "الثاني الثانوي"],
+        [schoolBakathir, "سمير محمود سليمان", ["اللغة العربية"], "الثاني الثانوي"],
+        [schoolBakathir, "مها امير", ["اللغة العربية"], "الثاني الثانوي"],
+        [schoolBakathir, "منال منصر", ["اللغة العربية"], "الثالث الثانوي"],
+        [schoolBakathir, "وحدة عبد الرحمن", ["اللغة العربية"], "الثالث الثانوي"],
+        [schoolBakathir, "عبد العزيز عبد الغني", ["اللغة العربية"], "الثالث الثانوي"],
+        [schoolBakathir, "منى خالد محمد", ["اللغة الإنجليزية"], "الأول الثانوي"],
+        [schoolBakathir, "نوف عدنان", ["اللغة الإنجليزية"], "الأول الثانوي"],
+        [schoolBakathir, "برديس محمد ثابت", ["اللغة الإنجليزية"], "الأول الثانوي"],
+        [schoolBakathir, "جميلة عبدالله ابراهيم", ["اللغة الإنجليزية"], "الثاني الثانوي"],
+        [schoolBakathir, "فاطمة حسن", ["اللغة الإنجليزية"], "الثاني الثانوي"],
+        [schoolBakathir, "اريج محمد عبد الخالق", ["اللغة الإنجليزية"], "الثالث الثانوي"],
+        [schoolBakathir, "سوزان انور", ["اللغة الإنجليزية"], "الثالث الثانوي"],
+        [schoolBakathir, "حنان عبدالله محمد", ["اللغة الإنجليزية"], "الثالث الثانوي"],
+        [schoolBakathir, "معمر عبد الرؤوف", ["الرياضيات"], "الأول الثانوي"],
+        [schoolBakathir, "نظيرة محمد سيف", ["الرياضيات"], "الأول الثانوي"],
+        [schoolBakathir, "وفاء حمود سيف", ["الرياضيات"], "الأول الثانوي"],
+        [schoolBakathir, "منى صالح سعيد", ["الرياضيات"], "الثاني الثانوي"],
+        [schoolBakathir, "منى طالب الجعيدي", ["الرياضيات"], "الثاني الثانوي"],
+        [schoolBakathir, "رشا صالح مقبل", ["الرياضيات"], "الثاني الثانوي"],
+        [schoolBakathir, "مسار ابو بكر", ["الرياضيات"], "الثالث الثانوي"],
+        [schoolBakathir, "سميحة ملهي علي", ["الفيزياء"], "الأول الثانوي"],
+        [schoolBakathir, "بشرى عبدة عبدالله", ["الفيزياء"], "الأول الثانوي"],
+        [schoolBakathir, "قدرية مختار", ["الفيزياء"], "الثاني الثانوي"],
+        [schoolBakathir, "ماريا علي ناصر", ["الفيزياء"], "الثالث الثانوي"],
+        [schoolBakathir, "وردة علي محمد", ["الكيمياء"], "الأول الثانوي"],
+        [schoolBakathir, "مجيدة صالح محفوظ", ["الكيمياء"], "الأول الثانوي"],
+        [schoolBakathir, "افراح ناجي صالح", ["الكيمياء"], "الثاني الثانوي"],
+        [schoolBakathir, "غادة حسن عبدالله", ["الكيمياء"], "الثالث الثانوي"],
+        [schoolBakathir, "سحر عمر سعيد", ["الأحياء"], "الأول الثانوي"],
+        [schoolBakathir, "الهام محمد عبدالله", ["الأحياء"], "الأول الثانوي"],
+        [schoolBakathir, "ابتسام عبدة علي", ["الأحياء"], "الثاني الثانوي"],
+        [schoolBakathir, "انتصار احمد هيثمي", ["الأحياء"], "الثالث الثانوي"],
+        [schoolBakathir, "خديجة مرتجي", ["الجغرافيا"], "الأول الثانوي"],
+        [schoolBakathir, "عمار عبد الرشيد", ["الجغرافيا"], "الأول الثانوي"],
+        [schoolBakathir, "امل احمد عبدالله", ["الجغرافيا"], "الثاني الثانوي"],
+        [schoolBakathir, "كفاح عبد الحفيظ", ["الجغرافيا"], "الثالث الثانوي"],
+        [schoolBakathir, "رجاء طاهر عبدالله", ["التاريخ"], "الأول الثانوي"],
+        [schoolBakathir, "ارتزاق جميل", ["التاريخ"], "الثالث الثانوي"],
+        [schoolBakathir, "منى طة فريد", ["التاريخ"], "الثالث الثانوي"],
+        [schoolBakathir, "اضواء احمد زين", ["الاجتماعيات"], "الأول الثانوي"],
+        [schoolBakathir, "مايسة سالم علي", ["الاجتماع والاقتصاد"], "الثاني الثانوي"],
+        [schoolBakathir, "امل صالح محمد", ["علم النفس", "الفلسفة"], "الثالث الثانوي"],
+        [schoolBakathir, "هائل علي عبدالله", ["المنطق"], "الثالث الثانوي"],
+        [schoolBakathir, "وفاء علي حسن", ["الحاسوب"], "الأول الثانوي"],
+        [schoolBakathir, "اماني محمد مثنى", ["الحاسوب"], "الثاني الثانوي"],
+        [schoolBakathir, "هدى علي ياقوت", ["اللغة الفرنسية"], "الأول الثانوي"],
+        [schoolBakathir, "ندى قاسم عقلان", ["اللغة الفرنسية"], "الثاني الثانوي"]
+      ];
+
+      return rows.map((item, index) => normalizeRecord({
+        id: "seed_wasail_" + (index + 1),
+        school: item[0],
+        teacher: item[1],
+        subjects: item[2],
+        subject: item[2].join("، "),
+        grade: item[3],
+        months: emptyMonthsObj(),
+        total: 0
+      }));
+    }
+
     function createDefaultData() {
       return {
         schools: [
-          { name: "مدرسة بازرعة", pass: "5555" }
+          { name: "مدرسة بازرعة", pass: "5555", canAddTeachers: false },
+          { name: "مدرسة البيحاني أساسي بنات", pass: "2026", canAddTeachers: false },
+          { name: "مدرسة ثانوية باكثير للبنات", pass: "2027", canAddTeachers: false }
         ],
         records: {
-          wasail: [],
+          wasail: createSeededWasailRecords(),
           sources: [],
           lab: []
         }
       };
+    }
+
+    function mergeSeededTeachersIntoDb(targetDb) {
+      if (!targetDb || typeof targetDb !== "object") return createDefaultData();
+      if (!Array.isArray(targetDb.schools)) targetDb.schools = [];
+      if (!targetDb.records || typeof targetDb.records !== "object") {
+        targetDb.records = { wasail: [], sources: [], lab: [] };
+      }
+      ["wasail", "sources", "lab"].forEach(k => {
+        if (!Array.isArray(targetDb.records[k])) targetDb.records[k] = [];
+      });
+
+      const defaultSchools = createDefaultData().schools;
+      defaultSchools.forEach(defS => {
+        const existing = targetDb.schools.find(s => normalizeArabicText(s.name) === normalizeArabicText(defS.name));
+        if (!existing) {
+          targetDb.schools.push({ ...defS });
+        } else if (typeof existing.canAddTeachers !== "boolean") {
+          existing.canAddTeachers = false;
+        }
+      });
+
+      const seededWasail = createSeededWasailRecords();
+      seededWasail.forEach(seedRec => {
+        const exists = targetDb.records.wasail.some(r =>
+          normalizeArabicText(r.school) === normalizeArabicText(seedRec.school) &&
+          normalizeArabicText(r.teacher) === normalizeArabicText(seedRec.teacher) &&
+          normalizeArabicText(r.grade) === normalizeArabicText(seedRec.grade) &&
+          parseSubjectsList(r).some(s => parseSubjectsList(seedRec).includes(s))
+        );
+        if (!exists) {
+          targetDb.records.wasail.push(seedRec);
+        }
+      });
+
+      return targetDb;
     }
 
     function saveLocalBackup() {
@@ -1049,7 +1537,7 @@
       try {
         const raw = localStorage.getItem(LOCAL_BACKUP_KEY);
         if (!raw) return null;
-        return normalizeData(JSON.parse(raw));
+        return mergeSeededTeachersIntoDb(normalizeData(JSON.parse(raw)));
       } catch (e) {
         return null;
       }
@@ -1075,9 +1563,11 @@
     let currentSchoolDept = "wasail";
     let currentAdminDept = "wasail";
     let editingAdminRecordId = null;
+    let editingSchoolRecordId = null;
     let isSyncingToCloud = false;
     let isFetchingFromCloud = false;
-
+  </script>
+  <script>
     function setDbStatus(text, isError = false) {
       const el = document.getElementById("dbStatusBadge");
       if (!el) return;
@@ -1151,13 +1641,15 @@
       const subjectStr = subjects.length ? subjects.join("، ") : "العلوم";
       const rawSchool = String(rec?.school || rec?.schoolName || fallbackSchool || "").trim();
       const normalizedSchool = normalizeSchoolName(rawSchool) || "مدرسة بازرعة";
+      const rawGrade = String(rec?.grade || rec?.className || "").trim();
+      const normalizedGrade = rawGrade ? mapGradeLabel(rawGrade) : "السابع الأساسي";
       return {
         id: String(rec?.id || ("rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
         school: normalizedSchool,
         teacher: String(rec?.teacher || rec?.teacherName || rec?.name || "").trim(),
         subject: subjectStr,
         subjects,
-        grade: String(rec?.grade || rec?.className || "").trim(),
+        grade: normalizedGrade,
         months,
         total
       };
@@ -1185,38 +1677,25 @@
         : raw;
 
       let schools = [];
+      const parseSchoolEntry = (s) => {
+        if (typeof s === "string") {
+          const clean = normalizeSchoolName(s);
+          return clean ? { name: clean, pass: "1234", canAddTeachers: false } : null;
+        }
+        if (s && typeof s === "object" && String(s.name || "").trim()) {
+          return {
+            name: normalizeSchoolName(s.name),
+            pass: String(s.pass || "1234").trim() || "1234",
+            canAddTeachers: Boolean(s.canAddTeachers)
+          };
+        }
+        return null;
+      };
+
       if (Array.isArray(sourceRoot.schools) && sourceRoot.schools.length > 0) {
-        schools = sourceRoot.schools
-          .map(s => {
-            if (typeof s === "string") {
-              const clean = normalizeSchoolName(s);
-              return clean ? { name: clean, pass: "1234" } : null;
-            }
-            if (s && typeof s === "object" && String(s.name || "").trim()) {
-              return {
-                name: normalizeSchoolName(s.name),
-                pass: String(s.pass || "1234").trim() || "1234"
-              };
-            }
-            return null;
-          })
-          .filter(Boolean);
+        schools = sourceRoot.schools.map(parseSchoolEntry).filter(Boolean);
       } else if (sourceRoot.schools && typeof sourceRoot.schools === "object") {
-        schools = Object.values(sourceRoot.schools)
-          .map(s => {
-            if (typeof s === "string") {
-              const clean = normalizeSchoolName(s);
-              return clean ? { name: clean, pass: "1234" } : null;
-            }
-            if (s && typeof s === "object" && String(s.name || "").trim()) {
-              return {
-                name: normalizeSchoolName(s.name),
-                pass: String(s.pass || "1234").trim() || "1234"
-              };
-            }
-            return null;
-          })
-          .filter(Boolean);
+        schools = Object.values(sourceRoot.schools).map(parseSchoolEntry).filter(Boolean);
       }
 
       const records = {
@@ -1235,17 +1714,85 @@
           const sName = normalizeSchoolName(r.school);
           const key = normalizeArabicText(sName);
           if (sName && !uniqueSchoolsMap.has(key)) {
-            uniqueSchoolsMap.set(key, { name: sName, pass: "1234" });
+            uniqueSchoolsMap.set(key, { name: sName, pass: "1234", canAddTeachers: false });
           }
         });
       });
 
       const finalSchools = uniqueSchoolsMap.size ? [...uniqueSchoolsMap.values()] : fallback.schools;
-
-      return { schools: finalSchools, records };
+      return mergeSeededTeachersIntoDb({ schools: finalSchools, records });
     }
 
-    // عرض الاستخدام السابق للمعلم في الأشهر (الوسائل، المصادر، المختبر) بمجرد كتابة أو اختيار اسم المعلم
+    function canSchoolAddTeachers(schoolName) {
+      const obj = getSchoolObj(schoolName);
+      return Boolean(obj && obj.canAddTeachers);
+    }
+
+    function toggleSchoolPermissionsPanel() {
+      const panel = document.getElementById("schoolPermissionsPanel");
+      if (!panel) return;
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden")) {
+        renderSchoolPermissionsList();
+      }
+    }
+
+    function renderSchoolPermissionsList() {
+      const wrap = document.getElementById("schoolPermissionsListWrap");
+      if (!wrap) return;
+      if (!db.schools.length) {
+        wrap.innerHTML = `<p style="color:#64748b;">لا توجد مدارس مسجلة.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = db.schools.map(s => {
+        const allowed = Boolean(s.canAddTeachers);
+        return `
+          <div class="school-perm-row">
+            <div>
+              <b>🏫 ${escapeHtml(s.name)}</b>
+              <span style="margin-right:8px;" class="${allowed ? "perm-badge-on" : "perm-badge-off"}">
+                ${allowed ? "✅ مسموح بإضافة المعلمين واستخدامهم" : "⛔ غير مسموح حالياً"}
+              </span>
+            </div>
+            <button type="button" class="${allowed ? "btn-danger" : "btn-secondary"}" style="width:auto;margin:0;padding:6px 14px;font-size:12.5px;" onclick="toggleSingleSchoolPermission('${escapeHtml(s.name)}')">
+              ${allowed ? "تعطيل الصلاحية" : "السماح بالإضافة"}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleSingleSchoolPermission(schoolName) {
+      const obj = getSchoolObj(schoolName);
+      if (!obj) return;
+      obj.canAddTeachers = !Boolean(obj.canAddTeachers);
+      saveToFirebase(true);
+      renderSchoolPermissionsList();
+      if (currentSchoolName && normalizeArabicText(currentSchoolName) === normalizeArabicText(schoolName)) {
+        applySchoolPermissionUI();
+      }
+    }
+
+    function applySchoolPermissionUI() {
+      const allowed = canSchoolAddTeachers(currentSchoolName);
+      const card = document.getElementById("schoolAddTeacherCard");
+      const notice = document.getElementById("schoolPermissionNotice");
+      if (card) {
+        card.classList.toggle("hidden", !allowed);
+      }
+      if (notice) {
+        if (allowed) {
+          notice.innerHTML = `✅ <b>صلاحية الإضافة مفعّلة لمدرستك:</b> يمكنك إضافة معلمي مدرستك والمواد والصف وعدد الاستخدام الشهري مباشرة في القسم المختار، وسيتم حفظها فوراً.`;
+        } else {
+          notice.innerHTML = `عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو). إضافة المعلمين وتعديل بياناتهم تتم من خلال لوحة تحكم الأدمن (أو بعد تفعيل صلاحية الإضافة من الأدمن).`;
+        }
+      }
+      if (allowed) {
+        renderMonthInputs("schoolMonthsContainer", "schoolMonthsTotalBar", "school", emptyMonthsObj());
+      }
+    }
+
     function renderTeacherPreviousUsageSummary() {
       const panel = document.getElementById("teacherPrevUsagePanel");
       if (!panel) return;
@@ -1280,7 +1827,6 @@
         return;
       }
 
-      // تجميع مجموع الاستخدام لكل شهر عبر الأقسام الثلاثة لهذا المعلم
       const combinedMonths = {};
       MONTHS.forEach(m => { combinedMonths[m.key] = 0; });
 
@@ -1332,7 +1878,6 @@
       `;
     }
 
-    // فحص عدد المواد الإجمالي للمعلم في نفس المدرسة والقسم (بحد أقصى 3 مواد)
     function countTeacherSubjectsInDept(deptKey, schoolName, teacherName, candidateSubjects, ignoreRecordId = null) {
       const targetSchool = normalizeArabicText(schoolName);
       const targetTeacher = normalizeArabicText(teacherName);
@@ -1349,8 +1894,6 @@
       return subjectSet.size;
     }
 
-    // منع إضافة استخدام جديد في شهر مسجل له استخدام مسبقاً في (نفس المادة + نفس الصف) لنفس المعلم والمدرسة والقسم
-    // ويسمح بتسجيل استخدام في نفس الشهر ونفس المادة إذا اختلف الصف الدراسي (مثلاً: رابع وخامس في العلوم)
     function findConflictingUsedMonthsInSameSubjectAndGrade(deptKey, schoolName, teacherName, gradeName, subjectsList, newMonthsObj, ignoreRecordId = null, existingRecord = null) {
       const targetSchool = normalizeArabicText(schoolName);
       const targetTeacher = normalizeArabicText(teacherName);
@@ -1531,26 +2074,17 @@
         }
 
         if (pendingSync && localBackup) {
-          db = localBackup;
+          db = mergeSeededTeachersIntoDb(localBackup);
           saveLocalBackup();
           saveToFirebase(true);
         } else if (cloudData === null) {
-          db = localBackup || createDefaultData();
+          db = mergeSeededTeachersIntoDb(localBackup || createDefaultData());
           saveLocalBackup();
           saveToFirebase(true);
         } else {
-          const normalizedCloud = normalizeData(cloudData);
-          const cloudCount = (normalizedCloud.records.wasail.length + normalizedCloud.records.sources.length + normalizedCloud.records.lab.length);
-          const localCount = localBackup ? (localBackup.records.wasail.length + localBackup.records.sources.length + localBackup.records.lab.length) : 0;
-
-          if (cloudCount === 0 && localCount > 0) {
-            db = localBackup;
-            saveLocalBackup();
-            saveToFirebase(true);
-          } else {
-            db = normalizedCloud;
-            saveLocalBackup();
-          }
+          const normalizedCloud = mergeSeededTeachersIntoDb(normalizeData(cloudData));
+          db = normalizedCloud;
+          saveLocalBackup();
         }
 
         setDbStatus("☁️ متصل تلقائياً بـ Firebase • البيانات متزامنة");
@@ -1560,7 +2094,7 @@
         }
       } catch (err) {
         console.warn("Firebase Auto-Sync slow/offline:", err);
-        if (!db) db = localBackup || createDefaultData();
+        db = mergeSeededTeachersIntoDb(db || localBackup || createDefaultData());
         setDbStatus("⚡ مزامنة تلقائية في الخلفية (وضع سريع)", true);
         refreshAllViews();
         if (showAlert) {
@@ -1830,6 +2364,9 @@
       renderAdminRecordsTable();
       renderTeacherPreviousUsageSummary();
       renderPublicDashboard();
+      if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
+        renderAdminChartsAndPercentages();
+      }
       if (currentSchoolName) renderSchoolRecordsTable();
     }
 
@@ -1914,14 +2451,17 @@
 
     function openSchoolWorkspace(schoolName) {
       currentSchoolName = schoolName;
+      cancelSchoolEdit();
       hideAllMainSections();
       document.getElementById("schoolWorkspaceSection")?.classList.remove("hidden");
       document.getElementById("schoolWorkspaceTitle").textContent = `بوابة المدرسة: ${schoolName}`;
+      applySchoolPermissionUI();
       switchSchoolDept(currentSchoolDept);
     }
 
     function logoutSchool() {
       currentSchoolName = "";
+      cancelSchoolEdit();
       showPublicView();
     }
 
@@ -1932,13 +2472,165 @@
       });
       document.getElementById("schoolRecordsTitle").textContent =
         `سجلات (${DEPTS[deptKey].label}) المدخلة لمدرسة: ${currentSchoolName}`;
+      if (canSchoolAddTeachers(currentSchoolName)) {
+        renderMonthInputs("schoolMonthsContainer", "schoolMonthsTotalBar", "school", emptyMonthsObj());
+      }
       renderSchoolRecordsTable();
+    }
+
+    function startEditSchoolRecord(recordId) {
+      if (!canSchoolAddTeachers(currentSchoolName)) {
+        alert("صلاحية إضافة وتعديل المعلمين للمدرسة غير مفعلة حالياً من الأدمن.");
+        return;
+      }
+      const list = db.records[currentSchoolDept] || [];
+      const rec = list.find(r => r.id === recordId && normalizeArabicText(r.school) === normalizeArabicText(currentSchoolName));
+      if (!rec) return;
+
+      editingSchoolRecordId = recordId;
+      document.getElementById("schoolTeacherNameInput").value = rec.teacher;
+      document.getElementById("schoolTeacherGradeInput").value = rec.grade;
+      setSubjectSelectsFromRecord(rec, "schoolTeacherSubject1", "schoolTeacherSubject2", "schoolTeacherSubject3");
+      renderMonthInputs("schoolMonthsContainer", "schoolMonthsTotalBar", "school", rec.months);
+
+      document.getElementById("schoolFormHeading").textContent = `✏️ تعديل بيانات المعلم: ${rec.teacher}`;
+      document.getElementById("schoolSubmitBtn").textContent = "حفظ التعديلات";
+      document.getElementById("schoolCancelEditBtn")?.classList.remove("hidden");
+      document.getElementById("schoolFormMsg").innerHTML = `<div class="banner-info">أنت في وضع التعديل. عدّل البيانات ثم اضغط "حفظ التعديلات".</div>`;
+    }
+
+    function cancelSchoolEdit() {
+      editingSchoolRecordId = null;
+      const h = document.getElementById("schoolFormHeading");
+      if (h) h.textContent = "➕ إضافة معلم جديد واستخدامه في المدرسة";
+      const b = document.getElementById("schoolSubmitBtn");
+      if (b) b.textContent = "حفظ المعلم واستخدامه";
+      document.getElementById("schoolCancelEditBtn")?.classList.add("hidden");
+      const nameIn = document.getElementById("schoolTeacherNameInput");
+      if (nameIn) nameIn.value = "";
+      const gradeIn = document.getElementById("schoolTeacherGradeInput");
+      if (gradeIn) gradeIn.value = "";
+      clearSubjectSelects("schoolTeacherSubject1", "schoolTeacherSubject2", "schoolTeacherSubject3");
+      const msg = document.getElementById("schoolFormMsg");
+      if (msg) msg.innerHTML = "";
+      if (document.getElementById("schoolMonthsContainer")) {
+        renderMonthInputs("schoolMonthsContainer", "schoolMonthsTotalBar", "school", emptyMonthsObj());
+      }
+    }
+
+    function saveTeacherFromSchool() {
+      const msgEl = document.getElementById("schoolFormMsg");
+      if (!canSchoolAddTeachers(currentSchoolName)) {
+        msgEl.innerHTML = `<div class="error-msg">عذراً، صلاحية إضافة المعلمين للمدرسة متوقفة من قبل الأدمن.</div>`;
+        return;
+      }
+
+      const teacher = (document.getElementById("schoolTeacherNameInput")?.value || "").trim();
+      const subjects = collectSelectedSubjects("schoolTeacherSubject1", "schoolTeacherSubject2", "schoolTeacherSubject3");
+      const finalSubjects = subjects.length ? subjects : ["العلوم"];
+      const grade = document.getElementById("schoolTeacherGradeInput")?.value || "السابع الأساسي";
+      const months = readMonthsFromUI("school");
+      const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
+
+      if (!teacher) {
+        msgEl.innerHTML = `<div class="error-msg">يرجى كتابة اسم المعلم.</div>`;
+        return;
+      }
+
+      if (!Array.isArray(db.records[currentSchoolDept])) {
+        db.records[currentSchoolDept] = [];
+      }
+      const list = db.records[currentSchoolDept];
+
+      const totalSubjectsCount = countTeacherSubjectsInDept(
+        currentSchoolDept,
+        currentSchoolName,
+        teacher,
+        finalSubjects,
+        editingSchoolRecordId
+      );
+      if (totalSubjectsCount > MAX_SUBJECTS_PER_TEACHER) {
+        msgEl.innerHTML = `<div class="error-msg">الحد الأقصى هو (${MAX_SUBJECTS_PER_TEACHER}) مواد فقط للمعلم في نفس القسم.</div>`;
+        return;
+      }
+
+      if (editingSchoolRecordId) {
+        const idx = list.findIndex(r => r.id === editingSchoolRecordId);
+        if (idx === -1) return;
+        const prevRec = list[idx];
+        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
+          currentSchoolDept,
+          currentSchoolName,
+          teacher,
+          grade,
+          finalSubjects,
+          months,
+          editingSchoolRecordId,
+          prevRec
+        );
+        if (conflicts.length > 0) {
+          msgEl.innerHTML = `<div class="error-msg">يوجد استخدام مسجل مسبقاً للمعلم في نفس المادة والصف خلال أشهر: (${escapeHtml(conflicts.join("، "))}).</div>`;
+          return;
+        }
+        list[idx] = normalizeRecord({
+          id: prevRec.id,
+          school: currentSchoolName,
+          teacher,
+          subject: finalSubjects.join("، "),
+          subjects: finalSubjects,
+          grade,
+          months,
+          total
+        });
+        saveToFirebase(true);
+        cancelSchoolEdit();
+        msgEl.innerHTML = `<div class="success-msg">تم تعديل سجل المعلم وحفظه بنجاح.</div>`;
+      } else {
+        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
+          currentSchoolDept,
+          currentSchoolName,
+          teacher,
+          grade,
+          finalSubjects,
+          months,
+          null,
+          null
+        );
+        if (conflicts.length > 0) {
+          msgEl.innerHTML = `<div class="error-msg">المعلم مسجل له استخدام سابق في نفس المادة والصف خلال أشهر: (${escapeHtml(conflicts.join("، "))}).</div>`;
+          return;
+        }
+        const newRec = normalizeRecord({
+          id: "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          school: currentSchoolName,
+          teacher,
+          subject: finalSubjects.join("، "),
+          subjects: finalSubjects,
+          grade,
+          months,
+          total
+        });
+        list.push(newRec);
+        saveToFirebase(true);
+        cancelSchoolEdit();
+        msgEl.innerHTML = `<div class="success-msg">تمت إضافة المعلم (${escapeHtml(teacher)}) واستخدامه وحفظه بنجاح.</div>`;
+      }
+
+      refreshTeachersDatalist();
+      populateUsageTeachers();
+      renderSchoolRecordsTable();
+      renderPublicDashboard();
+      if (!document.getElementById("adminDashboardSection")?.classList.contains("hidden")) {
+        renderAdminRecordsTable();
+        renderTeacherPreviousUsageSummary();
+      }
     }
 
     function renderSchoolRecordsTable() {
       const wrap = document.getElementById("schoolRecordsTableWrap");
       if (!wrap) return;
       const targetSchool = normalizeArabicText(currentSchoolName);
+      const allowed = canSchoolAddTeachers(currentSchoolName);
       const list = sortTeachersBySubjectPriority(
         (db.records[currentSchoolDept] || []).filter(r => normalizeArabicText(r.school) === targetSchool)
       );
@@ -1959,6 +2651,7 @@
               ${MONTHS.map(m => `<th>${m.label}</th>`).join("")}
               <th>مجموع الاستخدام</th>
               <th>التقدير</th>
+              ${allowed ? `<th>تعديل</th>` : ``}
             </tr>
           </thead>
           <tbody>
@@ -1976,6 +2669,7 @@
             ${MONTHS.map(m => `<td style="background-color:${subjBg};">${extractMonthValue(r.months, m.key)}</td>`).join("")}
             <td class="total-cell">${r.total}</td>
             <td style="background-color:${subjBg};">${isOk ? `<span class="badge-ok">مستوفٍ</span>` : `<span class="badge-low">متدني</span>`}</td>
+            ${allowed ? `<td style="background-color:${subjBg};"><button type="button" class="btn-warn" style="width:auto;margin:0;padding:4px 9px;font-size:12px;" onclick="startEditSchoolRecord('${escapeHtml(r.id)}')">✏️ تعديل</button></td>` : ``}
           </tr>
         `;
       });
@@ -2018,13 +2712,16 @@
       }
 
       const defaultPass = String(Math.floor(1000 + Math.random() * 9000));
-      db.schools.push({ name, pass: defaultPass });
+      db.schools.push({ name, pass: defaultPass, canAddTeachers: false });
       saveToFirebase(true);
 
       input.value = "";
       populateSchoolDropdowns();
       renderPublicDashboard();
       renderAdminDashboard();
+      if (!document.getElementById("schoolPermissionsPanel")?.classList.contains("hidden")) {
+        renderSchoolPermissionsList();
+      }
       alert(`تمت إضافة المدرسة (${name}). كلمة السر الافتراضية: ${defaultPass}`);
     }
 
@@ -2046,6 +2743,12 @@
       renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
       renderTeacherPreviousUsageSummary();
       renderAdminRecordsTable();
+      if (!document.getElementById("schoolPermissionsPanel")?.classList.contains("hidden")) {
+        renderSchoolPermissionsList();
+      }
+      if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
+        renderAdminChartsAndPercentages();
+      }
     }
 
     function startEditAdminRecord(deptKey, recordId) {
@@ -2207,6 +2910,9 @@
       populateUsageTeachers();
       renderAdminRecordsTable();
       renderPublicDashboard();
+      if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
+        renderAdminChartsAndPercentages();
+      }
       if (currentSchoolName) renderSchoolRecordsTable();
     }
 
@@ -2227,6 +2933,9 @@
       renderAdminRecordsTable();
       renderTeacherPreviousUsageSummary();
       renderPublicDashboard();
+      if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
+        renderAdminChartsAndPercentages();
+      }
       if (currentSchoolName) renderSchoolRecordsTable();
     }
 
@@ -2309,6 +3018,265 @@
     }
   </script>
   <script>
+    let schoolsBarChartInstance = null;
+    let schoolsShareChartInstance = null;
+    let schoolsStackedChartInstance = null;
+
+    function toggleAdminChartsPanel() {
+      const panel = document.getElementById("adminChartsPanel");
+      if (!panel) return;
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden")) {
+        renderAdminChartsAndPercentages();
+      }
+    }
+
+    function computeAllSchoolsDeptStats() {
+      const schoolMap = new Map();
+
+      getSchoolNames().forEach(sName => {
+        const canonical = normalizeSchoolName(sName) || sName;
+        const key = normalizeArabicText(canonical);
+        if (!schoolMap.has(key)) {
+          schoolMap.set(key, {
+            school: canonical,
+            wasail: 0,
+            sources: 0,
+            lab: 0,
+            total: 0
+          });
+        }
+      });
+
+      ["wasail", "sources", "lab"].forEach(deptKey => {
+        (db.records[deptKey] || []).forEach(r => {
+          if (isArtEducationSubject(r.subject)) return;
+          const canonical = normalizeSchoolName(r.school) || r.school || "مدرسة غير محددة";
+          const key = normalizeArabicText(canonical);
+          if (!schoolMap.has(key)) {
+            schoolMap.set(key, {
+              school: canonical,
+              wasail: 0,
+              sources: 0,
+              lab: 0,
+              total: 0
+            });
+          }
+          const val = MONTHS.reduce((sum, m) => sum + extractMonthValue(r.months, m.key), 0);
+          schoolMap.get(key)[deptKey] += val;
+          schoolMap.get(key).total += val;
+        });
+      });
+
+      const rows = [...schoolMap.values()].sort((a, b) => b.total - a.total);
+      const grandAll = rows.reduce((sum, r) => sum + r.total, 0);
+      const totalWasail = rows.reduce((sum, r) => sum + r.wasail, 0);
+      const totalSources = rows.reduce((sum, r) => sum + r.sources, 0);
+      const totalLab = rows.reduce((sum, r) => sum + r.lab, 0);
+
+      const enrichedRows = rows.map(r => {
+        const overallPct = grandAll > 0 ? ((r.total / grandAll) * 100).toFixed(1) : "0.0";
+        const wasailPct = r.total > 0 ? ((r.wasail / r.total) * 100).toFixed(1) : "0.0";
+        const sourcesPct = r.total > 0 ? ((r.sources / r.total) * 100).toFixed(1) : "0.0";
+        const labPct = r.total > 0 ? ((r.lab / r.total) * 100).toFixed(1) : "0.0";
+        return {
+          ...r,
+          overallPct,
+          wasailPct,
+          sourcesPct,
+          labPct
+        };
+      });
+
+      return {
+        rows: enrichedRows,
+        grandAll,
+        totalWasail,
+        totalSources,
+        totalLab
+      };
+    }
+
+    function renderAdminChartsAndPercentages() {
+      const panel = document.getElementById("adminChartsPanel");
+      if (!panel || panel.classList.contains("hidden")) return;
+
+      const { rows, grandAll, totalWasail, totalSources, totalLab } = computeAllSchoolsDeptStats();
+      const bannerEl = document.getElementById("adminChartsSummaryBanner");
+      const tableWrap = document.getElementById("adminSchoolPercentagesTableWrap");
+
+      const wasailGlobalPct = grandAll > 0 ? ((totalWasail / grandAll) * 100).toFixed(1) : "0.0";
+      const sourcesGlobalPct = grandAll > 0 ? ((totalSources / grandAll) * 100).toFixed(1) : "0.0";
+      const labGlobalPct = grandAll > 0 ? ((totalLab / grandAll) * 100).toFixed(1) : "0.0";
+
+      if (bannerEl) {
+        bannerEl.innerHTML = `
+          إجمالي الاستخدام العام لجميع المدارس: <b>${grandAll}</b> —
+          الوسائل: <b>${totalWasail} (${wasailGlobalPct}%)</b> •
+          المصادر: <b>${totalSources} (${sourcesGlobalPct}%)</b> •
+          المختبر: <b>${totalLab} (${labGlobalPct}%)</b>
+        `;
+      }
+
+      const labels = rows.map(r => r.school);
+      const totalsData = rows.map(r => r.total);
+      const wasailData = rows.map(r => r.wasail);
+      const sourcesData = rows.map(r => r.sources);
+      const labData = rows.map(r => r.lab);
+
+      const palette = [
+        "#1e3a8a", "#0f766e", "#d97706", "#4f46e5", "#be185d",
+        "#0284c7", "#15803d", "#7c3aed", "#c2410c", "#334155"
+      ];
+
+      if (typeof Chart !== "undefined") {
+        const barCtx = document.getElementById("schoolsTotalBarChart")?.getContext("2d");
+        if (barCtx) {
+          if (schoolsBarChartInstance) schoolsBarChartInstance.destroy();
+          schoolsBarChartInstance = new Chart(barCtx, {
+            type: "bar",
+            data: {
+              labels,
+              datasets: [{
+                label: "إجمالي مرات الاستخدام",
+                data: totalsData,
+                backgroundColor: labels.map((_, i) => palette[i % palette.length]),
+                borderRadius: 8
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const val = Number(ctx.raw || 0);
+                      const pct = grandAll > 0 ? ((val / grandAll) * 100).toFixed(1) : "0.0";
+                      return ` ${val} استخدام (${pct}% من الإجمالي)`;
+                    }
+                  }
+                }
+              },
+              scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 } }
+              }
+            }
+          });
+        }
+
+        const shareCtx = document.getElementById("schoolsShareDoughnutChart")?.getContext("2d");
+        if (shareCtx) {
+          if (schoolsShareChartInstance) schoolsShareChartInstance.destroy();
+          schoolsShareChartInstance = new Chart(shareCtx, {
+            type: "doughnut",
+            data: {
+              labels,
+              datasets: [{
+                data: totalsData,
+                backgroundColor: labels.map((_, i) => palette[i % palette.length]),
+                borderWidth: 2,
+                borderColor: "#ffffff"
+              }]
+            },
+            options: {
+              responsive: true,
+              cutout: "56%",
+              plugins: {
+                legend: { position: "bottom" },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const val = Number(ctx.raw || 0);
+                      const pct = grandAll > 0 ? ((val / grandAll) * 100).toFixed(1) : "0.0";
+                      return ` ${ctx.label}: ${val} (${pct}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+
+        const stackedCtx = document.getElementById("schoolsDeptStackedChart")?.getContext("2d");
+        if (stackedCtx) {
+          if (schoolsStackedChartInstance) schoolsStackedChartInstance.destroy();
+          schoolsStackedChartInstance = new Chart(stackedCtx, {
+            type: "bar",
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: "الوسائل التعليمية",
+                  data: wasailData,
+                  backgroundColor: "#2563eb",
+                  borderRadius: 4
+                },
+                {
+                  label: "مصادر التعلم",
+                  data: sourcesData,
+                  backgroundColor: "#0d9488",
+                  borderRadius: 4
+                },
+                {
+                  label: "المختبر المدرسي",
+                  data: labData,
+                  backgroundColor: "#d97706",
+                  borderRadius: 4
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { position: "top" }
+              },
+              scales: {
+                x: { stacked: true },
+                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+              }
+            }
+          });
+        }
+      }
+
+      if (tableWrap) {
+        let html = `
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>المدرسة</th>
+                <th>الوسائل (العدد / النسبة)</th>
+                <th>المصادر (العدد / النسبة)</th>
+                <th>المختبر (العدد / النسبة)</th>
+                <th>الإجمالي</th>
+                <th>النسبة المئوية العامة</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        rows.forEach((r, idx) => {
+          const rowBg = getSchoolLightColor(r.school);
+          html += `
+            <tr style="background-color:${rowBg};">
+              <td style="background-color:${rowBg};"><b>${idx + 1}</b></td>
+              <td style="background-color:${rowBg};text-align:right;padding-right:10px;"><b>🏫 ${escapeHtml(r.school)}</b></td>
+              <td style="background-color:${rowBg};"><b>${r.wasail}</b> <span class="pct-pill">${r.wasailPct}%</span></td>
+              <td style="background-color:${rowBg};"><b>${r.sources}</b> <span class="pct-pill">${r.sourcesPct}%</span></td>
+              <td style="background-color:${rowBg};"><b>${r.lab}</b> <span class="pct-pill">${r.labPct}%</span></td>
+              <td class="total-cell">${r.total}</td>
+              <td style="background-color:${rowBg};"><span class="pct-pill">${r.overallPct}%</span></td>
+            </tr>
+          `;
+        });
+
+        html += `</tbody></table>`;
+        tableWrap.innerHTML = html;
+      }
+    }
+
     function syncStageToGradeAndRender() {
       const stageSel = document.getElementById("pubStageFilter");
       const gradeSel = document.getElementById("pubGradeFilter");
@@ -2900,11 +3868,18 @@
       renderPublicDashboard();
 
       if (!document.getElementById("schoolWorkspaceSection")?.classList.contains("hidden") && currentSchoolName) {
+        applySchoolPermissionUI();
         renderSchoolRecordsTable();
       }
       if (!document.getElementById("adminDashboardSection")?.classList.contains("hidden")) {
         renderAdminRecordsTable();
         renderTeacherPreviousUsageSummary();
+        if (!document.getElementById("schoolPermissionsPanel")?.classList.contains("hidden")) {
+          renderSchoolPermissionsList();
+        }
+        if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
+          renderAdminChartsAndPercentages();
+        }
       }
     }
 
