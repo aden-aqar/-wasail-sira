@@ -454,14 +454,6 @@
       font-weight: bold;
       color: #92400e;
     }
-    .subject-group-header td {
-      background: #dbeafe !important;
-      color: #1e3a8a !important;
-      font-weight: bold;
-      text-align: right !important;
-      padding: 8px 10px !important;
-      font-size: 13px;
-    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -1114,6 +1106,10 @@
     </div>
   </div>
   <script>
+    function emptyMonthsObj() {
+      return { sep: 0, oct: 0, nov: 0, dec: 0, jan: 0, feb: 0, mar: 0, apr: 0, may: 0 };
+    }
+
     const FIREBASE_DB_URL = "https://wasail-sira-2026-default-rtdb.firebaseio.com";
     const ADMIN_PASS = "20252026";
     const MIN_MONTHLY_QUOTA = 4;
@@ -1338,11 +1334,90 @@
       return String(rawGrade).trim();
     }
 
+    function parseSubjectsList(rec) {
+      const rawArr = [];
+      if (Array.isArray(rec?.subjects)) {
+        rec.subjects.forEach(s => {
+          const clean = String(s || "").trim();
+          if (clean && !isArtEducationSubject(clean)) rawArr.push(clean);
+        });
+      }
+      if (String(rec?.subject || "").trim()) {
+        String(rec.subject).split(/[،,\/+|]+/).forEach(part => {
+          const clean = part.trim();
+          if (clean && !isArtEducationSubject(clean)) rawArr.push(clean);
+        });
+      }
+      const canonicalMap = new Map();
+      rawArr.forEach(item => {
+        const matchedCanonical = ALL_SUBJECTS.find(c => normalizeArabicText(c) === normalizeArabicText(item));
+        const chosen = matchedCanonical || item;
+        const key = normalizeArabicText(chosen);
+        if (!canonicalMap.has(key)) {
+          canonicalMap.set(key, chosen);
+        }
+      });
+      const unique = [...canonicalMap.values()].slice(0, MAX_SUBJECTS_PER_TEACHER);
+      unique.sort((a, b) => getSubjectPriority(a) - getSubjectPriority(b));
+      return unique;
+    }
+
+    function extractMonthValue(monthsObj, monthKey) {
+      if (!monthsObj || typeof monthsObj !== "object") return 0;
+      if (monthsObj[monthKey] !== undefined && monthsObj[monthKey] !== null) {
+        const v = Number(monthsObj[monthKey]);
+        if (Number.isFinite(v) && v >= 0) return Math.floor(v);
+      }
+      const aliasMap = {
+        sep: ["sep", "september", "سبتمبر", "ايلول"],
+        oct: ["oct", "october", "اكتوبر", "أكتوبر", "تشرين الاول"],
+        nov: ["nov", "november", "نوفمبر", "تشرين الثاني"],
+        dec: ["dec", "december", "ديسمبر", "كانون الاول"],
+        jan: ["jan", "january", "يناير", "كانون الثاني"],
+        feb: ["feb", "february", "فبراير", "شباط"],
+        mar: ["mar", "march", "مارس", "اذار"],
+        apr: ["apr", "april", "ابريل", "أبريل", "نيسان"],
+        may: ["may", "مايو", "ايار"]
+      };
+      const aliases = aliasMap[monthKey] || [monthKey];
+      for (const [k, rawVal] of Object.entries(monthsObj)) {
+        const normK = normalizeArabicText(k);
+        if (aliases.some(a => normalizeArabicText(a) === normK)) {
+          const num = Number(rawVal);
+          if (Number.isFinite(num) && num >= 0) return Math.floor(num);
+        }
+      }
+      return 0;
+    }
+
+    function normalizeRecord(rec, fallbackSchool = "مدرسة بازرعة") {
+      const months = {};
+      MONTHS.forEach(m => {
+        months[m.key] = extractMonthValue(rec?.months, m.key);
+      });
+      const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
+      const subjects = parseSubjectsList(rec);
+      const subjectStr = subjects.length ? subjects.join("، ") : "العلوم";
+      const rawSchool = String(rec?.school || rec?.schoolName || fallbackSchool || "").trim();
+      const normalizedSchool = normalizeSchoolName(rawSchool) || "مدرسة بازرعة";
+      const rawGrade = String(rec?.grade || rec?.className || "").trim();
+      const normalizedGrade = rawGrade ? mapGradeLabel(rawGrade) : "السابع الأساسي";
+      return {
+        id: String(rec?.id || ("rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
+        school: normalizedSchool,
+        teacher: String(rec?.teacher || rec?.teacherName || rec?.name || "").trim(),
+        subject: subjectStr,
+        subjects,
+        grade: normalizedGrade,
+        months,
+        total
+      };
+    }
+
     function createSeededWasailRecords() {
       const schoolBayhani = "مدرسة البيحاني أساسي بنات";
       const schoolBakathir = "مدرسة ثانوية باكثير للبنات";
       const rows = [
-        // البيحاني أساسي بنات
         [schoolBayhani, "وفاء احمد سالم", ["القرآن الكريم", "التربية الإسلامية"], "الثاني الأساسي"],
         [schoolBayhani, "رأفت امين عبدالحميد", ["القرآن الكريم", "التربية الإسلامية"], "الثالث الأساسي"],
         [schoolBayhani, "تهاني احمد علي", ["القرآن الكريم", "التربية الإسلامية"], "الثالث الأساسي"],
@@ -1400,7 +1475,6 @@
         [schoolBayhani, "ناهد هاشم فقير يسلم", ["الاجتماعيات"], "التاسع الأساسي"],
         [schoolBayhani, "منى محمد عبدالواحد", ["الحاسوب"], "التاسع الأساسي"],
 
-        // ثانوية باكثير للبنات
         [schoolBakathir, "عفاف طاهر احمد", ["القرآن الكريم"], "الأول الثانوي"],
         [schoolBakathir, "انس ناصر عزيز", ["القرآن الكريم"], "الأول الثانوي"],
         [schoolBakathir, "منال علي محمد", ["القرآن الكريم"], "الثاني الثانوي"],
@@ -1528,9 +1602,7 @@
     function saveLocalBackup() {
       try {
         localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(db));
-      } catch (e) {
-        console.warn("LocalStorage warning:", e);
-      }
+      } catch (e) {}
     }
 
     function loadLocalBackup() {
@@ -1566,93 +1638,11 @@
     let editingSchoolRecordId = null;
     let isSyncingToCloud = false;
     let isFetchingFromCloud = false;
-  </script>
-  <script>
     function setDbStatus(text, isError = false) {
       const el = document.getElementById("dbStatusBadge");
       if (!el) return;
       el.textContent = text;
       el.style.color = isError ? "#fca5a5" : "#fef08a";
-    }
-
-    function parseSubjectsList(rec) {
-      const rawArr = [];
-      if (Array.isArray(rec?.subjects)) {
-        rec.subjects.forEach(s => {
-          const clean = String(s || "").trim();
-          if (clean && !isArtEducationSubject(clean)) rawArr.push(clean);
-        });
-      }
-      if (String(rec?.subject || "").trim()) {
-        String(rec.subject).split(/[،,\/+|]+/).forEach(part => {
-          const clean = part.trim();
-          if (clean && !isArtEducationSubject(clean)) rawArr.push(clean);
-        });
-      }
-      const canonicalMap = new Map();
-      rawArr.forEach(item => {
-        const matchedCanonical = ALL_SUBJECTS.find(c => normalizeArabicText(c) === normalizeArabicText(item));
-        const chosen = matchedCanonical || item;
-        const key = normalizeArabicText(chosen);
-        if (!canonicalMap.has(key)) {
-          canonicalMap.set(key, chosen);
-        }
-      });
-      const unique = [...canonicalMap.values()].slice(0, MAX_SUBJECTS_PER_TEACHER);
-      unique.sort((a, b) => getSubjectPriority(a) - getSubjectPriority(b));
-      return unique;
-    }
-
-    function extractMonthValue(monthsObj, monthKey) {
-      if (!monthsObj || typeof monthsObj !== "object") return 0;
-      if (monthsObj[monthKey] !== undefined && monthsObj[monthKey] !== null) {
-        const v = Number(monthsObj[monthKey]);
-        if (Number.isFinite(v) && v >= 0) return Math.floor(v);
-      }
-      const aliasMap = {
-        sep: ["sep", "september", "سبتمبر", "ايلول"],
-        oct: ["oct", "october", "اكتوبر", "أكتوبر", "تشرين الاول"],
-        nov: ["nov", "november", "نوفمبر", "تشرين الثاني"],
-        dec: ["dec", "december", "ديسمبر", "كانون الاول"],
-        jan: ["jan", "january", "يناير", "كانون الثاني"],
-        feb: ["feb", "february", "فبراير", "شباط"],
-        mar: ["mar", "march", "مارس", "اذار"],
-        apr: ["apr", "april", "ابريل", "أبريل", "نيسان"],
-        may: ["may", "مايو", "ايار"]
-      };
-      const aliases = aliasMap[monthKey] || [monthKey];
-      for (const [k, rawVal] of Object.entries(monthsObj)) {
-        const normK = normalizeArabicText(k);
-        if (aliases.some(a => normalizeArabicText(a) === normK)) {
-          const num = Number(rawVal);
-          if (Number.isFinite(num) && num >= 0) return Math.floor(num);
-        }
-      }
-      return 0;
-    }
-
-    function normalizeRecord(rec, fallbackSchool = "مدرسة بازرعة") {
-      const months = {};
-      MONTHS.forEach(m => {
-        months[m.key] = extractMonthValue(rec?.months, m.key);
-      });
-      const total = MONTHS.reduce((sum, m) => sum + months[m.key], 0);
-      const subjects = parseSubjectsList(rec);
-      const subjectStr = subjects.length ? subjects.join("، ") : "العلوم";
-      const rawSchool = String(rec?.school || rec?.schoolName || fallbackSchool || "").trim();
-      const normalizedSchool = normalizeSchoolName(rawSchool) || "مدرسة بازرعة";
-      const rawGrade = String(rec?.grade || rec?.className || "").trim();
-      const normalizedGrade = rawGrade ? mapGradeLabel(rawGrade) : "السابع الأساسي";
-      return {
-        id: String(rec?.id || ("rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
-        school: normalizedSchool,
-        teacher: String(rec?.teacher || rec?.teacherName || rec?.name || "").trim(),
-        subject: subjectStr,
-        subjects,
-        grade: normalizedGrade,
-        months,
-        total
-      };
     }
 
     function collectDeptRecordsFromRaw(rawList) {
@@ -1827,8 +1817,7 @@
         return;
       }
 
-      const combinedMonths = {};
-      MONTHS.forEach(m => { combinedMonths[m.key] = 0; });
+      const combinedMonths = emptyMonthsObj();
 
       const deptLinesHtml = deptKeys.map(dKey => {
         const dMatches = allTeacherMatches.filter(item => item.deptKey === dKey);
@@ -1836,8 +1825,7 @@
           return `<div>• <b>${DEPTS[dKey].short}:</b> لا يوجد استخدام مسجل.</div>`;
         }
 
-        const dMonths = {};
-        MONTHS.forEach(m => { dMonths[m.key] = 0; });
+        const dMonths = emptyMonthsObj();
 
         const detailsText = dMatches.map(({ rec }) => {
           MONTHS.forEach(m => {
@@ -2082,8 +2070,7 @@
           saveLocalBackup();
           saveToFirebase(true);
         } else {
-          const normalizedCloud = mergeSeededTeachersIntoDb(normalizeData(cloudData));
-          db = normalizedCloud;
+          db = mergeSeededTeachersIntoDb(normalizeData(cloudData));
           saveLocalBackup();
         }
 
@@ -2093,7 +2080,6 @@
           alert("تم تحديث ومزامنة البيانات بنجاح.");
         }
       } catch (err) {
-        console.warn("Firebase Auto-Sync slow/offline:", err);
         db = mergeSeededTeachersIntoDb(db || localBackup || createDefaultData());
         setDbStatus("⚡ مزامنة تلقائية في الخلفية (وضع سريع)", true);
         refreshAllViews();
@@ -2130,7 +2116,6 @@
         setDbStatus("☁️ متصل تلقائياً بـ Firebase • تم الحفظ سحابياً ومحلياً");
         return true;
       } catch (err) {
-        console.warn("Firebase Write queued for auto-sync:", err);
         setDbStatus("⚡ تم الحفظ فوراً في الجهاز • سيتم الرفع تلقائياً", true);
         setTimeout(() => {
           if (hasPendingSync() && navigator.onLine !== false) {
@@ -2141,12 +2126,6 @@
       } finally {
         isSyncingToCloud = false;
       }
-    }
-
-    function emptyMonthsObj() {
-      const obj = {};
-      MONTHS.forEach(m => { obj[m.key] = 0; });
-      return obj;
     }
 
     function renderMonthInputs(containerId, totalBarId, prefix, valuesObj = {}) {
@@ -3016,8 +2995,6 @@
 
       wrap.innerHTML = fullHtml;
     }
-  </script>
-  <script>
     let schoolsBarChartInstance = null;
     let schoolsShareChartInstance = null;
     let schoolsStackedChartInstance = null;
@@ -3351,61 +3328,6 @@
       return activeMonths.map(m => m.label).join(" و ");
     }
 
-    function getRecordPrimarySubject(record, selectedSubjectFilter = "ALL") {
-      const subs = parseSubjectsList(record);
-      if (selectedSubjectFilter && selectedSubjectFilter !== "ALL") {
-        const matched = subs.find(s => normalizeArabicText(s) === normalizeArabicText(selectedSubjectFilter));
-        if (matched) return matched;
-      }
-      if (subs.length) return subs[0];
-      const canonical = ALL_SUBJECTS.find(s => normalizeArabicText(record.subject).includes(normalizeArabicText(s)));
-      return canonical || String(record.subject || "العلوم").trim();
-    }
-
-    function buildOrderedSubjectGroups(recordsList, monthFilter, selectedSubjectFilter = "ALL") {
-      const enriched = recordsList.map(r => {
-        const primarySubject = getRecordPrimarySubject(r, selectedSubjectFilter);
-        const periodValue = sumRecordByMonthFilter(r, monthFilter);
-        const yearlyTotal = MONTHS.reduce((sum, m) => sum + extractMonthValue(r.months, m.key), 0);
-        return {
-          id: r.id,
-          school: normalizeSchoolName(r.school) || r.school,
-          teacher: r.teacher,
-          subject: r.subject,
-          subjects: r.subjects,
-          primarySubject,
-          grade: r.grade,
-          periodValue,
-          yearlyTotal
-        };
-      });
-
-      const groupsMap = new Map();
-      enriched.forEach(item => {
-        const key = normalizeArabicText(item.primarySubject);
-        if (!groupsMap.has(key)) {
-          groupsMap.set(key, {
-            subjectName: item.primarySubject,
-            subjectColor: getSubjectLightColor(item.primarySubject),
-            priority: getSubjectPriority(item.primarySubject),
-            teachers: []
-          });
-        }
-        groupsMap.get(key).teachers.push(item);
-      });
-
-      const orderedGroups = [...groupsMap.values()].sort((a, b) => {
-        if (a.priority !== b.priority) return a.priority - b.priority;
-        return a.subjectName.localeCompare(b.subjectName, "ar");
-      });
-
-      orderedGroups.forEach(group => {
-        group.teachers.sort((a, b) => String(a.teacher || "").localeCompare(String(b.teacher || ""), "ar"));
-      });
-
-      return orderedGroups;
-    }
-
     function buildComparisonMetrics() {
       const stageVal = document.getElementById("pubStageFilter")?.value || "ALL";
       const gradeVal = document.getElementById("pubGradeFilter")?.value || "ALL";
@@ -3441,9 +3363,6 @@
       const sortedDepts = Object.values(deptStats)
         .sort((a, b) => b.totalSessions - a.totalSessions);
 
-      const activeDeptKey = DEPTS[filters.dept] ? filters.dept : "wasail";
-      const activeDeptRecords = getFilteredDeptRecords(activeDeptKey, filters);
-      const subjectGroups = buildOrderedSubjectGroups(activeDeptRecords, filters.month, filters.subject);
       const activeMonthsText = getActiveUsedMonthsLabel(allFilteredRecords, filters.month);
 
       const schoolTotals = {};
@@ -3455,8 +3374,7 @@
           sources: 0,
           lab: 0,
           grandTotal: 0,
-          recordsCount: 0,
-          teacherNames: new Set()
+          recordsCount: 0
         };
       });
 
@@ -3471,23 +3389,17 @@
               sources: 0,
               lab: 0,
               grandTotal: 0,
-              recordsCount: 0,
-              teacherNames: new Set()
+              recordsCount: 0
             };
           }
           const val = sumRecordByMonthFilter(r, filters.month);
           schoolTotals[schoolKey][k] += val;
           schoolTotals[schoolKey].grandTotal += val;
           schoolTotals[schoolKey].recordsCount += 1;
-          if (r.teacher) schoolTotals[schoolKey].teacherNames.add(normalizeArabicText(r.teacher));
         });
       });
 
       const schoolRows = Object.values(schoolTotals)
-        .map(item => ({
-          ...item,
-          teachersCount: item.teacherNames.size
-        }))
         .sort((a, b) => b.grandTotal - a.grandTotal);
 
       const activeSchools = schoolRows.filter(s => s.recordsCount > 0 || s.grandTotal > 0);
@@ -3496,12 +3408,9 @@
 
       return {
         filters,
-        activeDeptKey,
         deptStats,
         sortedDepts,
         schoolRows,
-        activeDeptRecords,
-        subjectGroups,
         activeMonthsText,
         highestSchool,
         lowestSchool
@@ -3862,24 +3771,28 @@
     }
 
     function refreshAllViews() {
-      populateMonthFilter();
-      populateSchoolDropdowns();
-      refreshTeachersDatalist();
-      renderPublicDashboard();
+      try {
+        populateMonthFilter();
+        populateSchoolDropdowns();
+        refreshTeachersDatalist();
+        renderPublicDashboard();
 
-      if (!document.getElementById("schoolWorkspaceSection")?.classList.contains("hidden") && currentSchoolName) {
-        applySchoolPermissionUI();
-        renderSchoolRecordsTable();
-      }
-      if (!document.getElementById("adminDashboardSection")?.classList.contains("hidden")) {
-        renderAdminRecordsTable();
-        renderTeacherPreviousUsageSummary();
-        if (!document.getElementById("schoolPermissionsPanel")?.classList.contains("hidden")) {
-          renderSchoolPermissionsList();
+        if (!document.getElementById("schoolWorkspaceSection")?.classList.contains("hidden") && currentSchoolName) {
+          applySchoolPermissionUI();
+          renderSchoolRecordsTable();
         }
-        if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
-          renderAdminChartsAndPercentages();
+        if (!document.getElementById("adminDashboardSection")?.classList.contains("hidden")) {
+          renderAdminRecordsTable();
+          renderTeacherPreviousUsageSummary();
+          if (!document.getElementById("schoolPermissionsPanel")?.classList.contains("hidden")) {
+            renderSchoolPermissionsList();
+          }
+          if (!document.getElementById("adminChartsPanel")?.classList.contains("hidden")) {
+            renderAdminChartsAndPercentages();
+          }
         }
+      } catch (err) {
+        console.error("Error refreshing views:", err);
       }
     }
 
@@ -3902,10 +3815,16 @@
     });
 
     window.addEventListener("DOMContentLoaded", () => {
-      renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
-      renderTeacherPreviousUsageSummary();
-      refreshAllViews();
-      syncFromFirebase(false);
+      try {
+        renderMonthInputs("adminMonthsContainer", "adminMonthsTotalBar", "admin", emptyMonthsObj());
+        renderTeacherPreviousUsageSummary();
+        refreshAllViews();
+        setDbStatus("⚡ جاهز ويعمل محلياً • جاري مزامنة Firebase...");
+        syncFromFirebase(false);
+      } catch (err) {
+        console.error("Init error:", err);
+        setDbStatus("⚠️ تم التشغيل بالوضع الاحتياطي", true);
+      }
 
       setInterval(() => {
         if (document.hidden) return;
