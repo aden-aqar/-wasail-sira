@@ -228,7 +228,6 @@ const GRADES=["الأول الأساسي","الثاني الأساسي","الث�
 const SUBJECTS=["القرآن الكريم","التربية الإسلامية","اللغة العربية","الرياضيات","العلوم","الاجتماعيات","اللغة الإنجليزية","الحاسوب","التربية البدنية","الفيزياء","الكيمياء","الأحياء","الجغرافيا","التاريخ","علم النفس","الفلسفة","المنطق","اللغة الفرنسية","الاجتماع والاقتصاد","الوطنية","علم الاجتماع","علم نفس","فلسفة ومنطق","اقتصاد","مجتمع","ألماني"];
 const SUB_COLORS={"القرآن الكريم":"#dcfce7","التربية الإسلامية":"#fef9c3","اللغة العربية":"#e0f2fe","الرياضيات":"#fce7f3","العلوم":"#ede9fe","الاجتماعيات":"#ffedd5","اللغة الإنجليزية":"#ccfbf1","الحاسوب":"#e0e7ff","التربية البدنية":"#fef3c7"};
 const DEPTS={wasail:"الوسائل التعليمية",sources:"مصادر التعلم",lab:"المختبر المدرسي"};
-const RESTRICTED_SCHOOL_KEYS=["الطويله","البيحاني"];
 
 function updateDualCalendar(){
   const el=document.getElementById("calendarBar");
@@ -257,7 +256,6 @@ const emptyM=()=>({sep:0,oct:0,nov:0,dec:0,jan:0,feb:0,mar:0,apr:0,may:0});
 const norm=s=>String(s??"").trim().replace(/[إأآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ").toLowerCase();
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const isArt=s=>norm(s).includes("الفنيه")||norm(s).includes("فنيه");
-const isRestrictedSchool=n=>RESTRICTED_SCHOOL_KEYS.some(k=>norm(n).includes(norm(k)));
 const subColor=s=>{const n=norm(s);for(const[k,v]of Object.entries(SUB_COLORS))if(norm(k)===n)return v;return n.includes("القران")?"#dcfce7":n.includes("اسلام")?"#fef9c3":n.includes("عرب")?"#e0f2fe":"#f1f5f9"};
 const subPrio=s=>{const n=norm(s);if(n.includes("القران"))return 1;if(n.includes("اسلام"))return 2;if(n.includes("عرب"))return 3;const i=SUBJECTS.findIndex(x=>norm(x)===n);return i>=0?4+i:50};
 const fixSchool=n=>{
@@ -331,7 +329,7 @@ function normRec(r,fb="مدرسة بازرعة"){
 function seedWasail(){
   const t="مدرسة الطويلة الأساسية بنات",b="ثانوية البيحاني";
   const rows=[
-    // مدرسة الطويلة الأساسية بنات (بدون ازدواج أسماء)[span_1](start_span)[span_1](end_span)
+    // مدرسة الطويلة الأساسية بنات (بدون تكرار أسماء داخل المدرسة)[span_1](start_span)[span_1](end_span)
     [t,"هناء عبدالواحد مقبل",["القرآن الكريم","التربية الإسلامية"],"أول"],
     [t,"منى محمد عبدالله",["القرآن الكريم","التربية الإسلامية"],"أول"],
     [t,"سامي محمد",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
@@ -388,14 +386,14 @@ function seedWasail(){
     [t,"مختار محمد",["الاجتماعيات"],"ثامن"],
     [t,"فريدة عبد ربه",["الاجتماعيات"],"ثامن"],
     [t,"أحمد طالب",["الاجتماعيات"],"تاسع"],
-    // ثانوية البيحاني (بدون ازدواج أسماء)[span_2](start_span)[span_2](end_span)
+    // ثانوية البيحاني (بدون تكرار أسماء داخل المدرسة)[span_2](start_span)[span_2](end_span)
     [b,"مراد صالح",["القرآن الكريم"],"أولى"],
-    [b,"جمال محمد مبارك",["التربية الإسلامية"],"أول"],
-    [b,"ردفان صالح",["التربية الإسلامية"],"أول"],
-    [b,"رشا أحمد",["اللغة العربية"],"أول"],
+    [b,"جمال محمد مبارك",["التربية الإسلامية"],"أولى"],
+    [b,"ردفان صالح",["التربية الإسلامية"],"أولى"],
+    [b,"رشا أحمد",["اللغة العربية"],"أولى"],
     [b,"فاتن عبدة",["اللغة العربية"],"ثاني"],
     [b,"ناهد شرف",["اللغة العربية"],"ثالث"],
-    [b,"سعيد العمودي",["اللغة الإنجليزية"],"أول"],
+    [b,"سعيد العمودي",["اللغة الإنجليزية"],"أولى"],
     [b,"أسماء خليل",["اللغة الإنجليزية"],"ثاني"],
     [b,"سماح الأشول",["اللغة الإنجليزية"],"ثالث"],
     [b,"عادل سعيد",["الرياضيات"],"أولى"],
@@ -414,9 +412,9 @@ function seedWasail(){
     [b,"لينا عبدالله ميسري",["الأحياء"],"أولى"],
     [b,"حنان بكار",["الأحياء"],"ثاني"],
     [b,"نجوان عبدالله",["الأحياء"],"ثالث"],
-    [b,"آسيا أحمد",["الجغرافيا"],"أول"],
-    [b,"أحلام شريف",["التاريخ","مجتمع"],"أول"],
-    [b,"أزهار عبدالله",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [b,"آسيا أحمد",["الجغرافيا"],"أولى"],
+    [b,"أحلام شريف",["التاريخ","مجتمع"],"أولى"],
+    [b,"أزهار عبدالله",["القرآن الكريم","التربية الإسلامية"],"أولى"],
     [b,"أمل علي محسن",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
     [b,"وفاء صالح",["القرآن الكريم","التربية الإسلامية"],"ثالث"],
     [b,"وفاء عبد القادر",["القرآن الكريم"],"رابع"],
@@ -434,6 +432,7 @@ function seedWasail(){
 function defDb(){
   return{
     schools:[
+      {name:"مدرسة بازرعة",pass:"5555",canAddTeachers:false},
       {name:"مدرسة الطويلة الأساسية بنات",pass:"2026",canAddTeachers:false},
       {name:"ثانوية البيحاني",pass:"2027",canAddTeachers:false}
     ],
@@ -473,15 +472,12 @@ function updateTeacherSuggestions(context="pub"){
   }else{
     activeSchool=document.getElementById("pubSchool")?.value||"ALL";
   }
-  const activeIsRestricted=isRestrictedSchool(activeSchool);
   const tSet=new Set();
   ["wasail","sources","lab"].forEach(k=>{
     (db.records[k]||[]).forEach(r=>{
       if(!r.teacher)return;
-      if(isRestrictedSchool(r.school)){
-        if(activeIsRestricted&&norm(r.school)===norm(activeSchool)){
-          tSet.add(r.teacher);
-        }
+      if(activeSchool&&activeSchool!=="ALL"){
+        if(norm(r.school)===norm(activeSchool))tSet.add(r.teacher);
       }else{
         tSet.add(r.teacher);
       }
@@ -765,7 +761,7 @@ function resetAdminForm(){
   document.getElementById("aMsg").innerHTML="";renderMonthsUI("aMonths","a",emptyM());
 }
 async function saveAdminRec(){
-  const school=fixSchool(document.getElementById("aSchool").value)||"مدرسة الطويلة الأساسية بنات",teacher=document.getElementById("aTeacher").value.trim(),msg=document.getElementById("aMsg");
+  const school=fixSchool(document.getElementById("aSchool").value)||"مدرسة بازرعة",teacher=document.getElementById("aTeacher").value.trim(),msg=document.getElementById("aMsg");
   if(!teacher){msg.innerHTML=`<div class="err">اكتب اسم المعلم.</div>`;return}
   const subs=readSubs("a");
   if(subs.length>2){msg.innerHTML=`<div class="err">لا يُسمح بإضافة أكثر من مادتين للمعلم في أي مرحلة.</div>`;return}
