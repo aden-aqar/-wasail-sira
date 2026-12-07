@@ -1882,7 +1882,12 @@
       return subjectSet.size;
     }
 
+    // السماح الكامل بالتعديل عند وجود ignoreRecordId
     function findConflictingUsedMonthsInSameSubjectAndGrade(deptKey, schoolName, teacherName, gradeName, subjectsList, newMonthsObj, ignoreRecordId = null, existingRecord = null) {
+      if (ignoreRecordId) {
+        return [];
+      }
+
       const targetSchool = normalizeArabicText(schoolName);
       const targetTeacher = normalizeArabicText(teacherName);
       const targetGrade = normalizeArabicText(gradeName);
@@ -1894,12 +1899,7 @@
         const enteredVal = extractMonthValue(newMonthsObj, m.key);
         if (enteredVal <= 0) return;
 
-        if (ignoreRecordId && existingRecord && extractMonthValue(existingRecord.months, m.key) === enteredVal) {
-          return;
-        }
-
         const conflictInOtherRec = list.some(r => {
-          if (ignoreRecordId && r.id === ignoreRecordId) return false;
           if (
             normalizeArabicText(r.school) !== targetSchool ||
             normalizeArabicText(r.teacher) !== targetTeacher ||
@@ -1912,16 +1912,7 @@
           return sharesSubject && extractMonthValue(r.months, m.key) > 0;
         });
 
-        const existingSubjects = existingRecord ? parseSubjectsList(existingRecord).map(s => normalizeArabicText(s)) : [];
-        const sharesExistingSubject = existingSubjects.some(sub => normCandidateSubjects.has(sub));
-        const sameGradeAsExisting = existingRecord && normalizeArabicText(existingRecord.grade) === targetGrade;
-        const conflictInSameRec = existingRecord &&
-          sharesExistingSubject &&
-          sameGradeAsExisting &&
-          extractMonthValue(existingRecord.months, m.key) > 0 &&
-          extractMonthValue(existingRecord.months, m.key) !== enteredVal;
-
-        if (conflictInOtherRec || conflictInSameRec) {
+        if (conflictInOtherRec) {
           conflicts.push(m.label);
         }
       });
@@ -2127,7 +2118,6 @@
         isSyncingToCloud = false;
       }
     }
-
     function renderMonthInputs(containerId, totalBarId, prefix, valuesObj = {}) {
       const container = document.getElementById(containerId);
       const totalBar = document.getElementById(totalBarId);
@@ -2313,13 +2303,7 @@
       if (idx === -1) return;
 
       const oldRec = normalizeRecord(list[idx]);
-      const prevMonthVal = extractMonthValue(oldRec.months, monthKey);
       const monthLabel = MONTHS.find(m => m.key === monthKey)?.label || monthKey;
-
-      if (prevMonthVal > 0 && countVal !== prevMonthVal) {
-        msgEl.innerHTML = `<div class="error-msg">شهر (${escapeHtml(monthLabel)}) مسجل له استخدام سابق (${prevMonthVal}) للمعلم (${escapeHtml(oldRec.teacher)}) في مادة (${escapeHtml(oldRec.subject)}) للصف (${escapeHtml(oldRec.grade)}). يُمنع إضافة استخدام جديد في نفس الشهر والمادة والصف، ويُكتفى بالتعديل عبر زر «✏️ تعديل».</div>`;
-        return;
-      }
 
       const updatedRec = normalizeRecord({
         ...oldRec,
@@ -2475,7 +2459,7 @@
       document.getElementById("schoolFormHeading").textContent = `✏️ تعديل بيانات المعلم: ${rec.teacher}`;
       document.getElementById("schoolSubmitBtn").textContent = "حفظ التعديلات";
       document.getElementById("schoolCancelEditBtn")?.classList.remove("hidden");
-      document.getElementById("schoolFormMsg").innerHTML = `<div class="banner-info">أنت في وضع التعديل. عدّل البيانات ثم اضغط "حفظ التعديلات".</div>`;
+      document.getElementById("schoolFormMsg").innerHTML = `<div class="banner-info">أنت في وضع التعديل. عدّل الصف أو المواد أو الأرقام ثم اضغط "حفظ التعديلات".</div>`;
     }
 
     function cancelSchoolEdit() {
@@ -2521,36 +2505,10 @@
       }
       const list = db.records[currentSchoolDept];
 
-      const totalSubjectsCount = countTeacherSubjectsInDept(
-        currentSchoolDept,
-        currentSchoolName,
-        teacher,
-        finalSubjects,
-        editingSchoolRecordId
-      );
-      if (totalSubjectsCount > MAX_SUBJECTS_PER_TEACHER) {
-        msgEl.innerHTML = `<div class="error-msg">الحد الأقصى هو (${MAX_SUBJECTS_PER_TEACHER}) مواد فقط للمعلم في نفس القسم.</div>`;
-        return;
-      }
-
       if (editingSchoolRecordId) {
         const idx = list.findIndex(r => r.id === editingSchoolRecordId);
         if (idx === -1) return;
         const prevRec = list[idx];
-        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
-          currentSchoolDept,
-          currentSchoolName,
-          teacher,
-          grade,
-          finalSubjects,
-          months,
-          editingSchoolRecordId,
-          prevRec
-        );
-        if (conflicts.length > 0) {
-          msgEl.innerHTML = `<div class="error-msg">يوجد استخدام مسجل مسبقاً للمعلم في نفس المادة والصف خلال أشهر: (${escapeHtml(conflicts.join("، "))}).</div>`;
-          return;
-        }
         list[idx] = normalizeRecord({
           id: prevRec.id,
           school: currentSchoolName,
@@ -2565,18 +2523,15 @@
         cancelSchoolEdit();
         msgEl.innerHTML = `<div class="success-msg">تم تعديل سجل المعلم وحفظه بنجاح.</div>`;
       } else {
-        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
+        const totalSubjectsCount = countTeacherSubjectsInDept(
           currentSchoolDept,
           currentSchoolName,
           teacher,
-          grade,
           finalSubjects,
-          months,
-          null,
           null
         );
-        if (conflicts.length > 0) {
-          msgEl.innerHTML = `<div class="error-msg">المعلم مسجل له استخدام سابق في نفس المادة والصف خلال أشهر: (${escapeHtml(conflicts.join("، "))}).</div>`;
+        if (totalSubjectsCount > MAX_SUBJECTS_PER_TEACHER) {
+          msgEl.innerHTML = `<div class="error-msg">الحد الأقصى هو (${MAX_SUBJECTS_PER_TEACHER}) مواد فقط للمعلم في نفس القسم.</div>`;
           return;
         }
         const newRec = normalizeRecord({
@@ -2758,7 +2713,7 @@
       document.getElementById("adminSubmitBtn").textContent = "حفظ التعديلات فوراً";
       document.getElementById("adminCancelEditBtn")?.classList.remove("hidden");
       document.getElementById("adminFormMsg").innerHTML =
-        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل المواد (بحد أقصى 3 مواد) أو الصف أو عدد الاستخدام ثم اضغط "حفظ التعديلات فوراً".</div>`;
+        `<div class="banner-info">أنت الآن في وضع التعديل. عدّل الصف أو المواد أو عدد الاستخدام ثم اضغط "حفظ التعديلات فوراً".</div>`;
 
       document.getElementById("adminFormHeading")?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -2797,18 +2752,6 @@
       }
       const list = db.records[currentAdminDept];
 
-      const totalSubjectsCount = countTeacherSubjectsInDept(
-        currentAdminDept,
-        school,
-        teacher,
-        finalSubjects,
-        editingAdminRecordId
-      );
-      if (totalSubjectsCount > MAX_SUBJECTS_PER_TEACHER) {
-        msgEl.innerHTML = `<div class="error-msg">الحد الأقصى المسموح به هو (${MAX_SUBJECTS_PER_TEACHER}) مواد فقط للمعلم (${escapeHtml(teacher)}) في نفس المدرسة والقسم.</div>`;
-        return;
-      }
-
       if (editingAdminRecordId) {
         const idx = list.findIndex(r => r.id === editingAdminRecordId);
         if (idx === -1) {
@@ -2816,21 +2759,6 @@
           return;
         }
         const previousRec = list[idx];
-
-        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
-          currentAdminDept,
-          school,
-          teacher,
-          grade,
-          finalSubjects,
-          months,
-          editingAdminRecordId,
-          previousRec
-        );
-        if (conflicts.length > 0) {
-          msgEl.innerHTML = `<div class="error-msg">يوجد استخدام مسجل مسبقاً للمعلم (${escapeHtml(teacher)}) في نفس المادة ولنفس الصف (${escapeHtml(grade)}) خلال أشهر: (${escapeHtml(conflicts.join("، "))}). يُمنع إضافة استخدام جديد في نفس المادة والصف والشهر، ويُكتفى بالتعديل.</div>`;
-          return;
-        }
 
         const updatedRec = normalizeRecord({
           id: previousRec.id,
@@ -2846,20 +2774,17 @@
         list[idx] = updatedRec;
         saveToFirebase(true);
         cancelAdminEdit();
-        msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل وحفظه فوراً.</div>`;
+        msgEl.innerHTML = `<div class="success-msg">تم تعديل السجل (${escapeHtml(teacher)} - ${escapeHtml(grade)}) وحفظه فوراً.</div>`;
       } else {
-        const conflicts = findConflictingUsedMonthsInSameSubjectAndGrade(
+        const totalSubjectsCount = countTeacherSubjectsInDept(
           currentAdminDept,
           school,
           teacher,
-          grade,
           finalSubjects,
-          months,
-          null,
           null
         );
-        if (conflicts.length > 0) {
-          msgEl.innerHTML = `<div class="error-msg">تم منع الإضافة: المعلم (${escapeHtml(teacher)}) مسجل له استخدام سابق في نفس المادة ولنفس الصف (${escapeHtml(grade)}) خلال أشهر: (${escapeHtml(conflicts.join("، "))}) ضمن (${DEPTS[currentAdminDept].short}). يُكتفى بالتعديل من زر «✏️ تعديل» (أو التسجيل لصف مختلف أو مادة أخرى بحد أقصى 3 مواد).</div>`;
+        if (totalSubjectsCount > MAX_SUBJECTS_PER_TEACHER) {
+          msgEl.innerHTML = `<div class="error-msg">الحد الأقصى المسموح به هو (${MAX_SUBJECTS_PER_TEACHER}) مواد فقط للمعلم (${escapeHtml(teacher)}) في نفس المدرسة والقسم.</div>`;
           return;
         }
 
