@@ -36,6 +36,7 @@
     .m-row{display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 9px;margin-bottom:5px}
     .m-row input{width:76px;margin:0;text-align:center;padding:4px}
     .info{background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:bold;margin-bottom:10px}
+    .prev-box{background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:8px 10px;border-radius:7px;font-size:12.5px;font-weight:bold;margin-bottom:10px}
     .err{color:#b91c1c;font-size:12.5px;font-weight:bold;margin-bottom:8px}
     .ok{color:#15803d;font-size:12.5px;font-weight:bold;margin-bottom:8px}
     table{width:100%;border-collapse:collapse;min-width:720px;font-size:12px}
@@ -125,14 +126,15 @@
     <div id="schoolFormCard" class="card hidden">
       <h3 id="schoolFormTitle" style="margin:0 0 10px;color:#0f766e">إضافة / تعديل معلم في المدرسة</h3>
       <div class="grid-2">
-        <div><label>اسم المعلم</label><input type="text" id="sTeacher" list="teachersDl" autocomplete="off"></div>
-        <div><label>الصف</label><select id="sGrade"></select></div>
+        <div><label>اسم المعلم</label><input type="text" id="sTeacher" list="teachersDl" autocomplete="off" oninput="renderPreviousUsage('school')" onchange="renderPreviousUsage('school')"></div>
+        <div><label>الصف</label><select id="sGrade" onchange="renderPreviousUsage('school')"></select></div>
       </div>
       <div class="grid-2">
-        <div><label>المادة 1</label><select id="sSub1"></select></div>
-        <div><label>المادة 2 (الحد الأقصى مادتان)</label><select id="sSub2"></select></div>
+        <div><label>المادة 1</label><select id="sSub1" onchange="renderPreviousUsage('school')"></select></div>
+        <div><label>المادة 2 (الحد الأقصى مادتان)</label><select id="sSub2" onchange="renderPreviousUsage('school')"></select></div>
       </div>
       <select id="sSub3" class="hidden" aria-hidden="true"></select>
+      <div id="sPrevUsage" class="prev-box hidden"></div>
       <div id="sMonths"></div>
       <div id="sMsg"></div>
       <div class="actions">
@@ -201,15 +203,16 @@
       </div>
       <h3 id="aFormTitle" style="margin:0 0 10px;color:#1e3a8a">إضافة / تعديل سجل معلم</h3>
       <div class="grid-2">
-        <div><label>المدرسة</label><select id="aSchool" onchange="updateTeacherSuggestions('admin')"></select></div>
-        <div><label>اسم المعلم</label><input type="text" id="aTeacher" list="teachersDl" placeholder="اسم المعلم" autocomplete="off"></div>
-        <div><label>الصف</label><select id="aGrade"></select></div>
+        <div><label>المدرسة</label><select id="aSchool" onchange="updateTeacherSuggestions('admin');renderPreviousUsage('admin')"></select></div>
+        <div><label>اسم المعلم</label><input type="text" id="aTeacher" list="teachersDl" placeholder="اسم المعلم" autocomplete="off" oninput="renderPreviousUsage('admin')" onchange="renderPreviousUsage('admin')"></div>
+        <div><label>الصف</label><select id="aGrade" onchange="renderPreviousUsage('admin')"></select></div>
       </div>
       <div class="grid-2">
-        <div><label>المادة 1</label><select id="aSub1"></select></div>
-        <div><label>المادة 2 (الحد الأقصى مادتان)</label><select id="aSub2"></select></div>
+        <div><label>المادة 1</label><select id="aSub1" onchange="renderPreviousUsage('admin')"></select></div>
+        <div><label>المادة 2 (الحد الأقصى مادتان)</label><select id="aSub2" onchange="renderPreviousUsage('admin')"></select></div>
       </div>
       <select id="aSub3" class="hidden" aria-hidden="true"></select>
+      <div id="aPrevUsage" class="prev-box hidden"></div>
       <div id="aMonths"></div>
       <div id="aMsg"></div>
       <div class="actions" style="margin-bottom:12px">
@@ -329,7 +332,6 @@ function normRec(r,fb="مدرسة بازرعة"){
 function seedWasail(){
   const t="مدرسة الطويلة الأساسية بنات",b="ثانوية البيحاني";
   const rows=[
-    // مدرسة الطويلة الأساسية بنات (بدون تكرار أسماء داخل المدرسة)[span_1](start_span)[span_1](end_span)
     [t,"هناء عبدالواحد مقبل",["القرآن الكريم","التربية الإسلامية"],"أول"],
     [t,"منى محمد عبدالله",["القرآن الكريم","التربية الإسلامية"],"أول"],
     [t,"سامي محمد",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
@@ -386,7 +388,6 @@ function seedWasail(){
     [t,"مختار محمد",["الاجتماعيات"],"ثامن"],
     [t,"فريدة عبد ربه",["الاجتماعيات"],"ثامن"],
     [t,"أحمد طالب",["الاجتماعيات"],"تاسع"],
-    // ثانوية البيحاني (بدون تكرار أسماء داخل المدرسة)[span_2](start_span)[span_2](end_span)
     [b,"مراد صالح",["القرآن الكريم"],"أولى"],
     [b,"جمال محمد مبارك",["التربية الإسلامية"],"أولى"],
     [b,"ردفان صالح",["التربية الإسلامية"],"أولى"],
@@ -485,6 +486,52 @@ function updateTeacherSuggestions(context="pub"){
   });
   dl.innerHTML=[...tSet].sort((a,b)=>a.localeCompare(b,"ar")).map(n=>`<option value="${esc(n)}"></option>`).join("");
 }
+
+function findMatchingTeacherRecords(dept,school,teacher,ignoreId=null){
+  const tNorm=norm(teacher);
+  const sNorm=norm(school);
+  if(!tNorm)return[];
+  return(db.records[dept]||[]).filter(r=>{
+    if(ignoreId&&String(r.id)===String(ignoreId))return false;
+    return norm(r.school)===sNorm&&norm(r.teacher)===tNorm;
+  });
+}
+
+function renderPreviousUsage(mode="admin"){
+  const isSchool=mode==="school";
+  const box=document.getElementById(isSchool?"sPrevUsage":"aPrevUsage");
+  if(!box)return;
+  const teacherVal=(document.getElementById(isSchool?"sTeacher":"aTeacher")?.value||"").trim();
+  const schoolVal=fixSchool(isSchool?curSchool:(document.getElementById("aSchool")?.value||""));
+  const dept=isSchool?curSDept:curADept;
+  const ignoreId=isSchool?editSId:editAId;
+  if(!teacherVal){
+    box.classList.add("hidden");
+    box.innerHTML="";
+    return;
+  }
+  const matches=findMatchingTeacherRecords(dept,schoolVal,teacherVal,ignoreId);
+  if(!matches.length){
+    box.classList.remove("hidden");
+    box.innerHTML=`📊 الاستخدام السابق للمعلم (${esc(teacherVal)}): لا يوجد استخدام مسجل سابقاً في هذا القسم بهذه المدرسة.`;
+    return;
+  }
+  const aggM=emptyM();
+  let prevTotal=0;
+  matches.forEach(r=>{
+    MONTHS.forEach(m=>{
+      const v=Number(r.months?.[m.k]||0);
+      aggM[m.k]+=v;
+      prevTotal+=v;
+    });
+  });
+  const nonZeroMonths=MONTHS.filter(m=>aggM[m.k]>0).map(m=>`${m.l}: <b>${aggM[m.k]}</b>`).join(" • ");
+  const details=matches.map(r=>`[${esc(fixGrade(r.grade))} — ${esc(r.subject)}: ${r.total}]`).join(" ، ");
+  box.classList.remove("hidden");
+  box.innerHTML=`📊 استخدام الأشهر السابقة للمعلم (${esc(teacherVal)}): الإجمالي السابق = <b>${prevTotal}</b>`+
+    (nonZeroMonths?` (${nonZeroMonths})`:` (جميع الأشهر السابقة 0)`)+
+    `<div style="font-size:11.5px;margin-top:4px;font-weight:normal">السجلات السابقة: ${details}</div>`;
+}
 function setBadge(t,err=false){const e=document.getElementById("dbBadge");if(e){e.textContent=t;e.style.color=err?"#fca5a5":"#fef08a"}}
 
 async function syncCloud(alertUser=false){
@@ -557,7 +604,9 @@ function initSelects(){
     const el=document.getElementById(id);if(!el)return;const prev=el.value;el.innerHTML=html;if([...el.options].some(o=>o.value===prev))el.value=prev;
   });
   loadPassVal();
-  updateTeacherSuggestions(!document.getElementById("sec-admin")?.classList.contains("hidden")?"admin":!document.getElementById("sec-school")?.classList.contains("hidden")?"school":"pub");
+  const mode=!document.getElementById("sec-admin")?.classList.contains("hidden")?"admin":!document.getElementById("sec-school")?.classList.contains("hidden")?"school":"pub";
+  updateTeacherSuggestions(mode);
+  if(mode==="admin"||mode==="school")renderPreviousUsage(mode);
 }
 
 function renderMonthsUI(boxId,prefix,vals=emptyM()){
@@ -582,29 +631,23 @@ function readSubs(p){
   return unique.sort((a,b)=>subPrio(a)-subPrio(b));
 }
 
+function mergeMonthsWithExisting(existingMonths,enteredMonths,isEditingExisting=false){
+  const res=emptyM();
+  MONTHS.forEach(m=>{
+    const prev=Math.max(0,Math.floor(Number(existingMonths?.[m.k]||0)));
+    const cur=Math.max(0,Math.floor(Number(enteredMonths?.[m.k]||0)));
+    if(isEditingExisting){
+      res[m.k]=cur>0&&cur!==prev?prev+cur:(cur||prev);
+    }else{
+      res[m.k]=prev+cur;
+    }
+  });
+  return res;
+}
+
 function validateTeacherConstraints(dept,school,teacher,grade,subs,months,ignoreId=null){
   if(subs.length>2){
     return "غير مسموح بإضافة أكثر من مادتين لمعلم في أي مرحلة دراسية.";
-  }
-  const list=db.records[dept]||[];
-  const tNorm=norm(teacher);
-  const sNorm=norm(school);
-  const gNorm=norm(fixGrade(grade));
-  const subNorms=new Set(subs.map(x=>norm(x)));
-
-  for(const r of list){
-    if(ignoreId&&String(r.id)===String(ignoreId))continue;
-    if(norm(r.school)!==sNorm||norm(r.teacher)!==tNorm||norm(fixGrade(r.grade))!==gNorm)continue;
-    const existingSubs=parseSubs(r).map(x=>norm(x));
-    const sharedSub=[...subNorms].find(x=>existingSubs.includes(x));
-    if(!sharedSub)continue;
-    for(const m of MONTHS){
-      const newVal=Number(months[m.k]||0);
-      const oldVal=Number(r.months?.[m.k]||0);
-      if(newVal>0&&oldVal>0){
-        return `غير مسموح بتسجيل استخدام للمعلم (${teacher}) في نفس المادة ونفس المرحلة الدراسية خلال شهر (${m.l}) لأنه مسجل مسبقاً في نفس الشهر.`;
-      }
-    }
   }
   return null;
 }
@@ -624,8 +667,8 @@ function showSec(name){
   const map={pub:"sec-pub",adminLogin:"sec-admin-login",schoolLogin:"sec-school-login",school:"sec-school",admin:"sec-admin"};
   document.getElementById(map[name]||"sec-pub")?.classList.remove("hidden");
   if(name==="pub"){updateTeacherSuggestions("pub");renderPublic()}
-  else if(name==="school"){updateTeacherSuggestions("school")}
-  else if(name==="admin"){updateTeacherSuggestions("admin")}
+  else if(name==="school"){updateTeacherSuggestions("school");renderPreviousUsage("school")}
+  else if(name==="admin"){updateTeacherSuggestions("admin");renderPreviousUsage("admin")}
 }
 function toggleBox(id,fn){const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden");if(!el.classList.contains("hidden")&&fn)fn()}
 
@@ -658,20 +701,21 @@ function logoutSchool(){curSchool="";resetSchoolForm();showSec("pub")}
 function setSchoolDept(d){
   curSDept=d;["wasail","sources","lab"].forEach(k=>document.getElementById("sTab-"+k)?.classList.toggle("active",k===d));
   document.getElementById("schoolRecTitle").textContent=`سجلات (${DEPTS[d]}) - ${curSchool}`;
-  renderMonthsUI("sMonths","s",emptyM());renderSchoolTable();
+  renderMonthsUI("sMonths","s",emptyM());renderSchoolTable();renderPreviousUsage("school");
 }
 function editSchoolRec(id){
   const r=(db.records[curSDept]||[]).find(x=>x.id===id);if(!r)return;
   editSId=id;document.getElementById("sTeacher").value=r.teacher;document.getElementById("sGrade").value=fixGrade(r.grade);
   setSubs("s",r);renderMonthsUI("sMonths","s",r.months);
-  document.getElementById("schoolFormTitle").textContent="✏️ تعديل: "+r.teacher;
+  document.getElementById("schoolFormTitle").textContent="✏️ تعديل / إضافة استخدام: "+r.teacher;
   document.getElementById("sCancelBtn").classList.remove("hidden");
+  renderPreviousUsage("school");
 }
 function resetSchoolForm(){
   editSId=null;document.getElementById("schoolFormTitle").textContent="إضافة / تعديل معلم في المدرسة";
   document.getElementById("sCancelBtn").classList.add("hidden");
   ["sTeacher","sGrade","sSub1","sSub2","sSub3"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});
-  document.getElementById("sMsg").innerHTML="";renderMonthsUI("sMonths","s",emptyM());
+  document.getElementById("sMsg").innerHTML="";renderMonthsUI("sMonths","s",emptyM());renderPreviousUsage("school");
 }
 async function saveSchoolRec(){
   const teacher=document.getElementById("sTeacher").value.trim();
@@ -681,23 +725,27 @@ async function saveSchoolRec(){
   if(subs.length>2){msg.innerHTML=`<div class="err">لا يُسمح بإضافة أكثر من مادتين للمعلم في أي مرحلة.</div>`;return}
   const finalSubs=subs.length?subs:["العلوم"];
   const grade=fixGrade(document.getElementById("sGrade").value||"السابع الأساسي");
-  const months=readMonths("s");
-  const errMsg=validateTeacherConstraints(curSDept,curSchool,teacher,grade,finalSubs,months,editSId);
+  const enteredMonths=readMonths("s");
+  const errMsg=validateTeacherConstraints(curSDept,curSchool,teacher,grade,finalSubs,enteredMonths,editSId);
   if(errMsg){msg.innerHTML=`<div class="err">${esc(errMsg)}</div>`;return}
 
   const list=db.records[curSDept]||(db.records[curSDept]=[]);
   let savedId=null;
-  if(editSId){
-    const i=list.findIndex(x=>x.id===editSId);
-    if(i>-1){
-      const updated=normRec({id:list[i].id,school:curSchool,teacher,subjects:finalSubs,grade,months});
-      list.splice(i,1);
-      list.unshift(updated);
-      savedId=updated.id;
-    }
-    msg.innerHTML=`<div class="ok">تم حفظ التعديل.</div>`;
+  const targetIdx=editSId
+    ?list.findIndex(x=>String(x.id)===String(editSId))
+    :list.findIndex(x=>norm(x.school)===norm(curSchool)&&norm(x.teacher)===norm(teacher)&&norm(fixGrade(x.grade))===norm(grade));
+
+  if(targetIdx>-1){
+    const existing=list[targetIdx];
+    const combinedSubs=[...new Set([...parseSubs(existing),...finalSubs])].slice(0,MAX_SUB).sort((a,b)=>subPrio(a)-subPrio(b));
+    const mergedMonths=mergeMonthsWithExisting(existing.months,enteredMonths,Boolean(editSId));
+    const updated=normRec({id:existing.id,school:curSchool,teacher,subjects:combinedSubs.length?combinedSubs:finalSubs,grade,months:mergedMonths});
+    list.splice(targetIdx,1);
+    list.unshift(updated);
+    savedId=updated.id;
+    msg.innerHTML=`<div class="ok">تمت إضافة استخدام الشهر الحالي بجانب الأشهر السابقة وحفظ السجل بنجاح.</div>`;
   }else{
-    const created=normRec({school:curSchool,teacher,subjects:finalSubs,grade,months});
+    const created=normRec({school:curSchool,teacher,subjects:finalSubs,grade,months:enteredMonths});
     list.unshift(created);
     savedId=created.id;
     msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
@@ -741,7 +789,7 @@ function renderPerms(){
 async function togglePerm(name){const s=db.schools.find(x=>x.name===name);if(!s)return;s.canAddTeachers=!s.canAddTeachers;renderPerms();if(norm(curSchool)===norm(name))openSchoolWS(name);await pushCloud(false)}
 
 function setAdminDept(d){curADept=d;["wasail","sources","lab"].forEach(k=>document.getElementById("aTab-"+k)?.classList.toggle("active",k===d));resetAdminForm();renderAdminTable()}
-function renderAdmin(){initSelects();renderMonthsUI("aMonths","a",emptyM());renderAdminTable()}
+function renderAdmin(){initSelects();renderMonthsUI("aMonths","a",emptyM());renderAdminTable();renderPreviousUsage("admin")}
 function editAdminRec(d,id){
   if(curADept!==d)setAdminDept(d);
   const r=(db.records[d]||[]).find(x=>x.id===id);if(!r)return;
@@ -749,16 +797,17 @@ function editAdminRec(d,id){
   document.getElementById("aSchool").value=r.school;document.getElementById("aTeacher").value=r.teacher;document.getElementById("aGrade").value=fixGrade(r.grade);
   updateTeacherSuggestions("admin");
   setSubs("a",r);renderMonthsUI("aMonths","a",r.months);
-  document.getElementById("aFormTitle").textContent="✏️ تعديل سجل: "+r.teacher;
+  document.getElementById("aFormTitle").textContent="✏️ تعديل / إضافة استخدام: "+r.teacher;
   document.getElementById("aCancelBtn").classList.remove("hidden");
-  document.getElementById("aMsg").innerHTML=`<div class="info">عدّل الصف أو المواد أو الأرقام ثم اضغط "حفظ السجل فوراً".</div>`;
+  document.getElementById("aMsg").innerHTML=`<div class="info">أدخل أرقام الشهر الحالي ليتم جمعها وحفظها بجانب الأشهر السابقة ثم اضغط "حفظ السجل فوراً".</div>`;
+  renderPreviousUsage("admin");
   document.getElementById("aFormTitle").scrollIntoView({behavior:"smooth",block:"center"});
 }
 function resetAdminForm(){
   editAId=null;document.getElementById("aFormTitle").textContent="إضافة / تعديل سجل معلم";
   document.getElementById("aCancelBtn").classList.add("hidden");
   ["aTeacher","aGrade","aSub1","aSub2","aSub3"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});
-  document.getElementById("aMsg").innerHTML="";renderMonthsUI("aMonths","a",emptyM());
+  document.getElementById("aMsg").innerHTML="";renderMonthsUI("aMonths","a",emptyM());renderPreviousUsage("admin");
 }
 async function saveAdminRec(){
   const school=fixSchool(document.getElementById("aSchool").value)||"مدرسة بازرعة",teacher=document.getElementById("aTeacher").value.trim(),msg=document.getElementById("aMsg");
@@ -767,23 +816,27 @@ async function saveAdminRec(){
   if(subs.length>2){msg.innerHTML=`<div class="err">لا يُسمح بإضافة أكثر من مادتين للمعلم في أي مرحلة.</div>`;return}
   const finalSubs=subs.length?subs:["العلوم"];
   const grade=fixGrade(document.getElementById("aGrade").value||"السابع الأساسي");
-  const months=readMonths("a");
-  const errMsg=validateTeacherConstraints(curADept,school,teacher,grade,finalSubs,months,editAId);
+  const enteredMonths=readMonths("a");
+  const errMsg=validateTeacherConstraints(curADept,school,teacher,grade,finalSubs,enteredMonths,editAId);
   if(errMsg){msg.innerHTML=`<div class="err">${esc(errMsg)}</div>`;return}
 
   const list=db.records[curADept]||(db.records[curADept]=[]);
   let savedId=null;
-  if(editAId){
-    const i=list.findIndex(x=>x.id===editAId);
-    if(i>-1){
-      const updated=normRec({id:list[i].id,school,teacher,subjects:finalSubs,grade,months});
-      list.splice(i,1);
-      list.unshift(updated);
-      savedId=updated.id;
-    }
-    msg.innerHTML=`<div class="ok">تم حفظ التعديلات بنجاح.</div>`;
+  const targetIdx=editAId
+    ?list.findIndex(x=>String(x.id)===String(editAId))
+    :list.findIndex(x=>norm(x.school)===norm(school)&&norm(x.teacher)===norm(teacher)&&norm(fixGrade(x.grade))===norm(grade));
+
+  if(targetIdx>-1){
+    const existing=list[targetIdx];
+    const combinedSubs=[...new Set([...parseSubs(existing),...finalSubs])].slice(0,MAX_SUB).sort((a,b)=>subPrio(a)-subPrio(b));
+    const mergedMonths=mergeMonthsWithExisting(existing.months,enteredMonths,Boolean(editAId));
+    const updated=normRec({id:existing.id,school,teacher,subjects:combinedSubs.length?combinedSubs:finalSubs,grade,months:mergedMonths});
+    list.splice(targetIdx,1);
+    list.unshift(updated);
+    savedId=updated.id;
+    msg.innerHTML=`<div class="ok">تمت إضافة استخدام الشهر الحالي بجانب الأشهر السابقة وحفظ السجل بنجاح.</div>`;
   }else{
-    const created=normRec({school,teacher,subjects:finalSubs,grade,months});
+    const created=normRec({school,teacher,subjects:finalSubs,grade,months:enteredMonths});
     list.unshift(created);
     savedId=created.id;
     msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
