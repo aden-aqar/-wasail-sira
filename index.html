@@ -12,6 +12,7 @@
     .header{background:#1e3a8a;color:#fff;padding:16px;border-radius:10px;margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
     .header h1{margin:0 0 4px;font-size:19px}
     .header p{margin:0;font-size:12.5px;opacity:.92}
+    .date-strip{display:inline-block;margin-top:6px;margin-left:8px;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:bold;background:rgba(15,23,42,.35);color:#e0f2fe;border:1px solid rgba(255,255,255,.22)}
     .db-badge{display:inline-block;margin-top:6px;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:bold;background:rgba(255,255,255,.16);color:#fef08a}
     .actions{display:flex;flex-wrap:wrap;gap:8px}
     .actions button{width:auto;margin:0;padding:8px 12px;font-size:13px}
@@ -50,6 +51,7 @@
     <div>
       <h1>منظومة الوسائل والمصادر والمختبر - مكتب التربية صيرة</h1>
       <p>الواجهة العامة • بوابة المدرسة • لوحة الأدمن (Firebase)</p>
+      <div id="calendarBar" class="date-strip">📅 جاري تحميل التاريخ الهجري والميلادي...</div>
       <div id="dbBadge" class="db-badge">⏳ جاري الاتصال بـ Firebase...</div>
     </div>
     <div class="actions">
@@ -58,7 +60,6 @@
       <button type="button" class="b-blue" onclick="openAdminLogin()">دخول الأدمن</button>
     </div>
   </div>
-
   <datalist id="teachersDl"></datalist>
 
   <div id="sec-pub" class="card">
@@ -128,11 +129,11 @@
         <div><label>اسم المعلم</label><input type="text" id="sTeacher"></div>
         <div><label>الصف</label><select id="sGrade"></select></div>
       </div>
-      <div class="grid-3">
+      <div class="grid-2">
         <div><label>المادة 1</label><select id="sSub1"></select></div>
-        <div><label>المادة 2</label><select id="sSub2"></select></div>
-        <div><label>المادة 3</label><select id="sSub3"></select></div>
+        <div><label>المادة 2 (الحد الأقصى مادتان)</label><select id="sSub2"></select></div>
       </div>
+      <select id="sSub3" class="hidden" aria-hidden="true"></select>
       <div id="sMonths"></div>
       <div id="sMsg"></div>
       <div class="actions">
@@ -205,11 +206,11 @@
         <div><label>اسم المعلم</label><input type="text" id="aTeacher" list="teachersDl" placeholder="اسم المعلم"></div>
         <div><label>الصف</label><select id="aGrade"></select></div>
       </div>
-      <div class="grid-3">
+      <div class="grid-2">
         <div><label>المادة 1</label><select id="aSub1"></select></div>
-        <div><label>المادة 2</label><select id="aSub2"></select></div>
-        <div><label>المادة 3</label><select id="aSub3"></select></div>
+        <div><label>المادة 2 (الحد الأقصى مادتان)</label><select id="aSub2"></select></div>
       </div>
+      <select id="aSub3" class="hidden" aria-hidden="true"></select>
       <div id="aMonths"></div>
       <div id="aMsg"></div>
       <div class="actions" style="margin-bottom:12px">
@@ -222,12 +223,35 @@
   </div>
 </div>
 <script>
-const DB_URL="https://wasail-sira-2026-default-rtdb.firebaseio.com",ADMIN_PW="20252026",QUOTA=32,MAX_SUB=3,LS_KEY="sira_v2_db",PEND_KEY="sira_v2_pend";
+const DB_URL="https://wasail-sira-2026-default-rtdb.firebaseio.com",ADMIN_PW="20252026",QUOTA=32,MAX_SUB=2,LS_KEY="sira_v2_db",PEND_KEY="sira_v2_pend";
 const MONTHS=[{k:"sep",l:"سبتمبر"},{k:"oct",l:"أكتوبر"},{k:"nov",l:"نوفمبر"},{k:"dec",l:"ديسمبر"},{k:"jan",l:"يناير"},{k:"feb",l:"فبراير"},{k:"mar",l:"مارس"},{k:"apr",l:"أبريل"},{k:"may",l:"مايو"}];
 const GRADES=["الأول الأساسي","الثاني الأساسي","الثالث الأساسي","الرابع الأساسي","الخامس الأساسي","السادس الأساسي","السابع الأساسي","الثامن الأساسي","التاسع الأساسي","الأول الثانوي","الثاني الثانوي","الثالث الثانوي"];
-const SUBJECTS=["القرآن الكريم","التربية الإسلامية","اللغة العربية","الرياضيات","العلوم","الاجتماعيات","اللغة الإنجليزية","الحاسوب","التربية البدنية","الفيزياء","الكيمياء","الأحياء","الجغرافيا","التاريخ","علم النفس","الفلسفة","المنطق","اللغة الفرنسية","الاجتماع والاقتصاد"];
+const SUBJECTS=["القرآن الكريم","التربية الإسلامية","اللغة العربية","الرياضيات","العلوم","الاجتماعيات","اللغة الإنجليزية","الحاسوب","التربية البدنية","الفيزياء","الكيمياء","الأحياء","الجغرافيا","التاريخ","علم النفس","الفلسفة","المنطق","اللغة الفرنسية","الاجتماع والاقتصاد","الوطنية","علم الاجتماع","علم نفس","فلسفة ومنطق","اقتصاد","مجتمع","ألماني"];
 const SUB_COLORS={"القرآن الكريم":"#dcfce7","التربية الإسلامية":"#fef9c3","اللغة العربية":"#e0f2fe","الرياضيات":"#fce7f3","العلوم":"#ede9fe","الاجتماعيات":"#ffedd5","اللغة الإنجليزية":"#ccfbf1","الحاسوب":"#e0e7ff","التربية البدنية":"#fef3c7"};
 const DEPTS={wasail:"الوسائل التعليمية",sources:"مصادر التعلم",lab:"المختبر المدرسي"};
+
+function updateDualCalendar(){
+  const el=document.getElementById("calendarBar");
+  if(!el)return;
+  const now=new Date();
+  let miladi="";
+  let hijri="";
+  try{
+    miladi=new Intl.DateTimeFormat("ar-YE-u-ca-gregory",{weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(now);
+  }catch(e){
+    miladi=now.toLocaleDateString("ar");
+  }
+  try{
+    hijri=new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"}).format(now);
+  }catch(e){
+    try{
+      hijri=new Intl.DateTimeFormat("ar-SA-u-ca-islamic",{day:"numeric",month:"long",year:"numeric"}).format(now);
+    }catch(e2){
+      hijri="التقويم الهجري متاح عبر المتصفح";
+    }
+  }
+  el.textContent=`📅 ميلادي: ${miladi}  |  هجري: ${hijri}`;
+}
 
 const emptyM=()=>({sep:0,oct:0,nov:0,dec:0,jan:0,feb:0,mar:0,apr:0,may:0});
 const norm=s=>String(s??"").trim().replace(/[إأآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ").toLowerCase();
@@ -235,12 +259,51 @@ const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 const isArt=s=>norm(s).includes("الفنيه")||norm(s).includes("فنيه");
 const subColor=s=>{const n=norm(s);for(const[k,v]of Object.entries(SUB_COLORS))if(norm(k)===n)return v;return n.includes("القران")?"#dcfce7":n.includes("اسلام")?"#fef9c3":n.includes("عرب")?"#e0f2fe":"#f1f5f9"};
 const subPrio=s=>{const n=norm(s);if(n.includes("القران"))return 1;if(n.includes("اسلام"))return 2;if(n.includes("عرب"))return 3;const i=SUBJECTS.findIndex(x=>norm(x)===n);return i>=0?4+i:50};
-const fixSchool=n=>{const c=String(n??"").trim(),x=norm(c);if(!c)return"";if(x.includes("بازرعه")||x.includes("بازرعة"))return"مدرسة بازرعة";if(x.includes("البيحاني"))return"مدرسة البيحاني أساسي بنات";if(x.includes("باكثير"))return"مدرسة ثانوية باكثير للبنات";return c};
+const fixSchool=n=>{
+  const c=String(n??"").trim(),x=norm(c);
+  if(!c)return"";
+  if(x.includes("بازرعه")||x.includes("بازرعة"))return"مدرسة بازرعة";
+  if(x.includes("البيحاني"))return"مدرسة البيحاني أساسي بنات";
+  if(x.includes("باكثير"))return"مدرسة ثانوية باكثير للبنات";
+  if(x.includes("ابان")||x.includes("أبان"))return"ثانوية أبان بنات";
+  if(x.includes("الغرباني"))return"الغرباني الأساسية بنات";
+  return c;
+};
+const fixGrade=g=>{
+  const t=String(g??"").trim();
+  const map={"أولى":"الأول الثانوي","أول":"الأول الأساسي","ثانية":"الثاني الثانوي","ثانية ع":"الثاني الثانوي","ثانية د":"الثاني الثانوي","ثانية د+1":"الثاني الثانوي","ثانية ع / ثانية د":"الثاني الثانوي","ثانية ع + ثالثة د":"الثاني الثانوي","ثاني":"الثاني الأساسي","ثالثة":"الثالث الثانوي","ثالثة ع":"الثالث الثانوي","ثالثة د":"الثالث الثانوي","ثالثة د+1":"الثالث الثانوي","ثالثة ع / ثالثة د":"الثالث الثانوي","ثالث":"الثالث الأساسي","رابع":"الرابع الأساسي","خامس":"الخامس الأساسي","سادس":"السادس الأساسي","سابع":"السابع الأساسي","سابع / ثامن":"السابع الأساسي","خامس / سادس":"الخامس الأساسي","ثامن":"الثامن الأساسي","تاسع":"التاسع الأساسي","أولى / ثانية د":"الأول الثانوي","ثانية / ثالث":"الثاني الثانوي"};
+  if(GRADES.includes(t))return t;
+  return map[t]||t||"السابع الأساسي";
+};
+const fixSubjectName=s=>{
+  const t=String(s??"").trim(),n=norm(t);
+  if(n==="قران"||n==="القران الكريم")return"القرآن الكريم";
+  if(n==="اسلاميه"||n==="التربيه الاسلاميه")return"التربية الإسلامية";
+  if(n==="عربي"||n==="اللغه العربيه")return"اللغة العربية";
+  if(n==="انجليزي"||n==="اللغه الانجليزيه")return"اللغة الإنجليزية";
+  if(n==="رياضيات")return"الرياضيات";
+  if(n==="علوم")return"العلوم";
+  if(n==="اجتماعيات")return"الاجتماعيات";
+  if(n==="فيزياء")return"الفيزياء";
+  if(n==="كيمياء")return"الكيمياء";
+  if(n==="احياء")return"الأحياء";
+  if(n==="جغرافيا")return"الجغرافيا";
+  if(n==="تاريخ")return"التاريخ";
+  if(n==="حاسوب")return"الحاسوب";
+  if(n==="فرنسي"||n==="اللغه الفرنسيه")return"اللغة الفرنسية";
+  if(n==="الماني")return"ألماني";
+  if(n==="مجتمع")return"مجتمع";
+  if(n==="اقتصاد")return"اقتصاد";
+  if(n==="علم اجتماع / علم نفس")return"علم اجتماع / علم نفس";
+  if(n==="فلسفه ومنطق")return"فلسفة ومنطق";
+  if(n==="وطنيه")return"الوطنية";
+  return t;
+};
 
 function parseSubs(r){
   const a=[];
-  if(Array.isArray(r?.subjects))r.subjects.forEach(x=>{if(String(x||"").trim()&&!isArt(x))a.push(String(x).trim())});
-  if(String(r?.subject||"").trim())String(r.subject).split(/[،,\/+|]+/).forEach(x=>{if(x.trim()&&!isArt(x))a.push(x.trim())});
+  if(Array.isArray(r?.subjects))r.subjects.forEach(x=>{if(String(x||"").trim()&&!isArt(x))a.push(fixSubjectName(String(x).trim()))});
+  if(String(r?.subject||"").trim())String(r.subject).split(/[،,\/+|]+/).forEach(x=>{if(x.trim()&&!isArt(x))a.push(fixSubjectName(x.trim()))});
   const m=new Map();
   a.forEach(x=>{const c=SUBJECTS.find(z=>norm(z)===norm(x))||x;if(!m.has(norm(c)))m.set(norm(c),c)});
   return[...m.values()].slice(0,MAX_SUB).sort((x,y)=>subPrio(x)-subPrio(y));
@@ -256,13 +319,13 @@ function normRec(r,fb="مدرسة بازرعة"){
     school:fixSchool(r?.school||fb)||"مدرسة بازرعة",
     teacher:String(r?.teacher||"").trim(),
     subjects,subject:subjects.length?subjects.join("، "):"العلوم",
-    grade:String(r?.grade||"السابع الأساسي").trim()||"السابع الأساسي",
+    grade:fixGrade(r?.grade||"السابع الأساسي"),
     months,total
   };
 }
 
 function seedWasail(){
-  const b="مدرسة البيحاني أساسي بنات",k="مدرسة ثانوية باكثير للبنات";
+  const b="مدرسة البيحاني أساسي بنات",k="مدرسة ثانوية باكثير للبنات",aban="ثانوية أبان بنات",gh="الغرباني الأساسية بنات";
   const rows=[
     [b,"وفاء احمد سالم",["القرآن الكريم","التربية الإسلامية"],"الثاني الأساسي"],
     [b,"رأفت امين عبدالحميد",["القرآن الكريم","التربية الإسلامية"],"الثالث الأساسي"],
@@ -378,7 +441,118 @@ function seedWasail(){
     [k,"وفاء علي حسن",["الحاسوب"],"الأول الثانوي"],
     [k,"اماني محمد مثنى",["الحاسوب"],"الثاني الثانوي"],
     [k,"هدى علي ياقوت",["اللغة الفرنسية"],"الأول الثانوي"],
-    [k,"ندى قاسم عقلان",["اللغة الفرنسية"],"الثاني الثانوي"]
+    [k,"ندى قاسم عقلان",["اللغة الفرنسية"],"الثاني الثانوي"],
+    // ثانوية أبان بنات (من ملف PDF)
+    [aban,"نوار أنور أحمد",["القرآن الكريم"],"أولى"],
+    [aban,"إيمان سالم علي",["القرآن الكريم"],"ثانية ع"],
+    [aban,"سالي عبدالله علي",["القرآن الكريم"],"ثانية د+1"],
+    [aban,"ذكرى عبدالله عبدة",["القرآن الكريم"],"ثالثة ع"],
+    [aban,"عبد الحكيم عبدة",["القرآن الكريم"],"ثالثة د+1"],
+    [aban,"روزا محمد محسن",["التربية الإسلامية"],"أولى"],
+    [aban,"جمال مسعود",["التربية الإسلامية"],"أولى"],
+    [aban,"ضياء هائل",["التربية الإسلامية"],"ثانية د"],
+    [aban,"أمل سعيد محمد",["التربية الإسلامية"],"ثانية ع + ثالثة د"],
+    [aban,"أروى أحمد",["التربية الإسلامية"],"ثالثة ع / ثالثة د"],
+    [aban,"جميلة منصور",["اللغة العربية"],"أولى"],
+    [aban,"لينا راوح مسعود",["اللغة العربية"],"أولى"],
+    [aban,"فيروز علي",["اللغة العربية"],"أولى"],
+    [aban,"بلقيس علي محمد",["اللغة العربية"],"ثانية ع / ثانية د"],
+    [aban,"نرجس مجمل",["اللغة العربية"],"ثانية د"],
+    [aban,"روزا حميد",["اللغة العربية"],"ثانية ع"],
+    [aban,"سحر أنور",["اللغة العربية"],"ثالثة ع"],
+    [aban,"سعاد صالح",["اللغة العربية"],"ثالثة ع / ثالثة د"],
+    [aban,"وفاء عبدالله",["اللغة العربية"],"ثالثة ع / ثالثة د"],
+    [aban,"سهام عبد الرحمن",["اللغة الإنجليزية"],"أولى"],
+    [aban,"شهد زاهر",["اللغة الإنجليزية"],"أولى"],
+    [aban,"صفاء صالح",["اللغة الإنجليزية"],"ثانية ع"],
+    [aban,"سارة فاروق",["اللغة الإنجليزية"],"ثانية د"],
+    [aban,"أميرة فيصل",["اللغة الإنجليزية"],"ثالثة ع"],
+    [aban,"صباح علي",["اللغة الإنجليزية"],"ثالثة د"],
+    [aban,"أزهار خميس",["الرياضيات"],"أولى"],
+    [aban,"ناهد شريف",["الرياضيات"],"أولى"],
+    [aban,"أرزاق عمر",["الرياضيات"],"ثانية ع"],
+    [aban,"ناز عمر",["الرياضيات"],"ثانية د / ثالثة د"],
+    [aban,"لميس حسن",["الرياضيات"],"ثالثة ع"],
+    [aban,"جلال عبد الحبيب",["الفيزياء"],"أولى"],
+    [aban,"منى علي (عبير)",["الفيزياء"],"ثانية"],
+    [aban,"نورة عبد الرحمن",["الفيزياء"],"ثالثة"],
+    [aban,"رؤى رياض",["الكيمياء"],"أولى"],
+    [aban,"هيام محمد",["الكيمياء"],"أولى"],
+    [aban,"أماني أحمد (برياء)",["الكيمياء"],"ثانية"],
+    [aban,"هناء خضر",["الكيمياء"],"ثالث"],
+    [aban,"خلود خالد",["الأحياء"],"أولى"],
+    [aban,"منى صالح (باسم)",["الأحياء"],"أولى"],
+    [aban,"ألفت عبد القوي",["الأحياء"],"ثانية"],
+    [aban,"انتهاء فؤاد",["الأحياء"],"ثالث"],
+    [aban,"كيان عبدالله",["الجغرافيا"],"أولى"],
+    [aban,"حنين نبيل",["الجغرافيا"],"أولى"],
+    [aban,"طارق عبد المجيد",["الجغرافيا"],"ثانية"],
+    [aban,"تلال علي",["الجغرافيا"],"ثالثة"],
+    [aban,"سماح فيصل",["التاريخ"],"أولى"],
+    [aban,"إخلاص علي",["التاريخ"],"أولى"],
+    [aban,"ياسمين علي",["التاريخ"],"ثانية"],
+    [aban,"أفهام محمد",["التاريخ"],"ثالثة"],
+    [aban,"ألفت سيف",["مجتمع"],"أولى"],
+    [aban,"إكرام إلياس",["اقتصاد"],"ثانية"],
+    [aban,"ألفت مصطفى",["علم اجتماع / علم نفس"],"ثانية / ثالث"],
+    [aban,"سميرة سالم",["فلسفة ومنطق"],"ثالث"],
+    [aban,"هالة فؤاد",["الحاسوب"],"أولى"],
+    [aban,"ابتسام عبدالله",["الحاسوب"],"أولى"],
+    [aban,"نجلاء فتحي",["الحاسوب"],"ثانية ع / ثانية د"],
+    [aban,"خلود منصور",["اللغة الفرنسية"],"أولى"],
+    [aban,"سمية شفيق",["اللغة الفرنسية"],"أولى / ثانية د"],
+    [aban,"بديع ياسين",["ألماني"],"ثانية ع"],
+    // الغرباني الأساسية بنات (من ملف PDF)
+    [gh,"نعمة سعيد محمد",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [gh,"هناء مصطفى",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [gh,"ميرفت عبد الرحيم",["القرآن الكريم","التربية الإسلامية"],"أول"],
+    [gh,"ميادة محسن",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
+    [gh,"ابتسام عبادي",["القرآن الكريم","التربية الإسلامية"],"ثاني"],
+    [gh,"رامية خالد",["القرآن الكريم","التربية الإسلامية"],"ثالث"],
+    [gh,"قايد علي",["القرآن الكريم"],"رابع"],
+    [gh,"فيروز علي",["القرآن الكريم"],"خامس"],
+    [gh,"نضال علوي",["القرآن الكريم"],"سادس"],
+    [gh,"أسماء علوي (الحكيمي)",["القرآن الكريم"],"سابع"],
+    [gh,"مايسة عبد الباري",["القرآن الكريم"],"ثامن"],
+    [gh,"أغنية بركات",["القرآن الكريم"],"تاسع"],
+    [gh,"رشا جميل",["التربية الإسلامية"],"رابع"],
+    [gh,"روان خالد",["التربية الإسلامية"],"خامس"],
+    [gh,"حنين أيمن",["التربية الإسلامية"],"سادس"],
+    [gh,"ميادة محمد",["التربية الإسلامية"],"سابع"],
+    [gh,"أفنان إيهاب",["التربية الإسلامية"],"ثامن"],
+    [gh,"ماريا حسن",["التربية الإسلامية"],"تاسع"],
+    [gh,"أنجاد علي",["اللغة العربية"],"أول"],
+    [gh,"آمال عبدالله",["اللغة العربية"],"أول"],
+    [gh,"فاطمة سعيد",["اللغة العربية"],"أول"],
+    [gh,"عذباء فضل",["اللغة العربية"],"ثاني"],
+    [gh,"ميرفت طة",["اللغة العربية"],"ثاني"],
+    [gh,"شهد أحمد فرحان",["اللغة العربية"],"ثاني"],
+    [gh,"ابتسام ثابت",["اللغة العربية"],"ثالث"],
+    [gh,"أزهار حسن",["اللغة العربية"],"ثالث"],
+    [gh,"سماح فضل",["اللغة العربية"],"ثالث"],
+    [gh,"أروى آدم",["اللغة العربية"],"رابع"],
+    [gh,"منى جميل",["اللغة العربية"],"رابع"],
+    [gh,"عامر محمد",["اللغة العربية"],"رابع"],
+    [gh,"سحر علي",["اللغة العربية"],"خامس"],
+    [gh,"ناظم رياض / هيام",["اللغة العربية"],"خامس / سادس"],
+    [gh,"زينب عبدالله",["اللغة العربية"],"سادس"],
+    [gh,"وفاء سيف",["اللغة العربية"],"سابع"],
+    [gh,"احتكام سالم",["اللغة العربية"],"سابع / ثامن"],
+    [gh,"آمال سيف",["اللغة العربية"],"ثامن"],
+    [gh,"منية محسن",["اللغة العربية"],"تاسع"],
+    [gh,"منال محمد سالم",["اللغة الإنجليزية"],"سابع"],
+    [gh,"منى محمد يعقوب",["اللغة الإنجليزية"],"ثامن"],
+    [gh,"هيلين فؤاد",["اللغة الإنجليزية"],"ثامن"],
+    [gh,"نجاة محمد صالح",["اللغة الإنجليزية"],"تاسع"],
+    [gh,"فهد ناصر / آسيا",["العلوم"],"رابع"],
+    [gh,"ذكرى محمد",["العلوم"],"خامس"],
+    [gh,"صديقة سعيد",["العلوم"],"سادس"],
+    [gh,"حنان محسن حسين",["العلوم"],"سابع"],
+    [gh,"هبة محمد",["العلوم"],"ثامن"],
+    [gh,"ابتسام محمد صالح",["العلوم"],"تاسع"],
+    [gh,"أروى آدم",["الوطنية"],"رابع"],
+    [gh,"منى جميل",["الوطنية"],"رابع"],
+    [gh,"عامر محمد",["الوطنية"],"رابع"]
   ];
   return rows.map((r,i)=>normRec({id:"seed_"+(i+1),school:r[0],teacher:r[1],subjects:r[2],grade:r[3],months:emptyM()}));
 }
@@ -388,7 +562,9 @@ function defDb(){
     schools:[
       {name:"مدرسة بازرعة",pass:"5555",canAddTeachers:false},
       {name:"مدرسة البيحاني أساسي بنات",pass:"2026",canAddTeachers:false},
-      {name:"مدرسة ثانوية باكثير للبنات",pass:"2027",canAddTeachers:false}
+      {name:"مدرسة ثانوية باكثير للبنات",pass:"2027",canAddTeachers:false},
+      {name:"ثانوية أبان بنات",pass:"2028",canAddTeachers:false},
+      {name:"الغرباني الأساسية بنات",pass:"2029",canAddTeachers:false}
     ],
     records:{wasail:seedWasail(),sources:[],lab:[]}
   };
@@ -413,19 +589,27 @@ function clearPend(){try{localStorage.removeItem(PEND_KEY)}catch(e){}}
 function hasPend(){try{return localStorage.getItem(PEND_KEY)==="1"}catch(e){return false}}
 
 let db=mergeSeed(loadLocal()||defDb());
-let curSchool="",curSDept="wasail",curADept="wasail",editAId=null,editSId=null,barChart=null,pieChart=null;
+let curSchool="",curSDept="wasail",curADept="wasail",editAId=null,editSId=null,barChart=null,pieChart=null,isSyncing=false;
 
 function setBadge(t,err=false){const e=document.getElementById("dbBadge");if(e){e.textContent=t;e.style.color=err?"#fca5a5":"#fef08a"}}
 
 async function syncCloud(alertUser=false){
+  if(isSyncing)return;
+  isSyncing=true;
   try{
     if(alertUser)setBadge("⏳ مزامنة...");
+    if(hasPend()){
+      await pushCloud(true);
+    }
     const r=await fetch(`${DB_URL}/siraSystem.json?t=${Date.now()}`,{cache:"no-store"});
     if(!r.ok)throw 0;
     const data=await r.json();
-    if(hasPend()){await pushCloud(true)}
-    else if(data){db=mergeSeed(data);try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}}
-    else{await pushCloud(true)}
+    if(!hasPend()&&data){
+      db=mergeSeed(data);
+      try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}
+    }else if(!data){
+      await pushCloud(true);
+    }
     setBadge("☁️ متصل بـ Firebase • متزامن");
     renderAll();
     if(alertUser)alert("تمت المزامنة بنجاح.");
@@ -433,6 +617,8 @@ async function syncCloud(alertUser=false){
     setBadge("⚡ وضع محلي + مزامنة تلقائية",true);
     renderAll();
     if(alertUser)alert("تم عرض البيانات المحلية وستستمر المزامنة تلقائياً.");
+  }finally{
+    isSyncing=false;
   }
 }
 
@@ -440,22 +626,29 @@ async function pushCloud(silent=true){
   saveLocal();
   if(!silent)setBadge("⚡ جاري الحفظ...");
   try{
-    const r=await fetch(`${DB_URL}/siraSystem.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(db)});
+    const r=await fetch(`${DB_URL}/siraSystem.json`,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(db),
+      keepalive:true
+    });
     if(!r.ok)throw 0;
     clearPend();
+    try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}
     setBadge("☁️ متصل بـ Firebase • تم الحفظ");
-  }catch(e){setBadge("⚡ محفوظ محلياً • سيُرفع تلقائياً",true)}
+  }catch(e){
+    setBadge("⚡ محفوظ محلياً • سيُرفع تلقائياً",true);
+  }
 }
-
 function initSelects(){
   const gOpts=`<option value="ALL">كل الصفوف</option>`+GRADES.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
   const gPlain=`<option value="">-- اختر الصف --</option>`+GRADES.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
   const sOpts=`<option value="ALL">كل المواد</option>`+SUBJECTS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("");
   const s1Plain=`<option value="">-- المادة 1 --</option>`+SUBJECTS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("");
-  const sOptPlain=`<option value="">-- اختياري --</option>`+SUBJECTS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  const sOptPlain=`<option value="">-- اختياري (حد أقصى مادتان) --</option>`+SUBJECTS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("");
   const mOpts=`<option value="ALL">كل الأشهر</option>`+MONTHS.map(m=>`<option value="${m.k}">${m.l}</option>`).join("");
 
-  ["pubGrade","pubSubject","pubMonth","sGrade","sSub1","sSub2","sSub3","aGrade","aSub1","aSub2","aSub3"].forEach(id=>{
+  ["pubGrade","pubSubject","pubMonth","sGrade","sSub1","sSub2","aGrade","aSub1","aSub2"].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     const prev=el.value;
     el.innerHTML=id==="pubGrade"?gOpts:id==="pubSubject"?sOpts:id==="pubMonth"?mOpts:(id==="sGrade"||id==="aGrade")?gPlain:(id.endsWith("1")?s1Plain:sOptPlain);
@@ -488,9 +681,45 @@ function updTot(boxId,prefix){
   if(el)el.textContent=`الإجمالي: ${tot} ${tot>=QUOTA?"(مستوفٍ)":"(أقل من الحد)"}`;
 }
 function readMonths(prefix){const o=emptyM();MONTHS.forEach(m=>{o[m.k]=Math.max(0,Math.floor(Number(document.getElementById(`${prefix}_m_${m.k}`)?.value||0)))});return o}
-function readSubs(p){return[...new Set([1,2,3].map(i=>document.getElementById(p+"Sub"+i)?.value||"").filter(x=>x&&!isArt(x)))].slice(0,MAX_SUB).sort((a,b)=>subPrio(a)-subPrio(b))}
-function setSubs(p,r){const s=parseSubs(r);[1,2,3].forEach((i,idx)=>{const el=document.getElementById(p+"Sub"+i);if(el)el.value=s[idx]||""})}
-const pills=r=>parseSubs(r).map(s=>`<span class="pill" style="background:${subColor(s)}">${esc(s)}</span>`).join(" ")||"-";
+
+function readSubs(p){
+  const raw=[1,2,3].map(i=>document.getElementById(p+"Sub"+i)?.value||"").filter(x=>x&&!isArt(x)).map(x=>fixSubjectName(x));
+  const unique=[...new Set(raw.map(x=>norm(x)))].map(n=>{
+    const found=raw.find(x=>norm(x)===n);
+    return SUBJECTS.find(z=>norm(z)===n)||found;
+  });
+  return unique.sort((a,b)=>subPrio(a)-subPrio(b));
+}
+
+function validateTeacherConstraints(dept,school,teacher,grade,subs,months,ignoreId=null){
+  if(subs.length>2){
+    return "غير مسموح بإضافة أكثر من مادتين لمعلم في أي مرحلة دراسية.";
+  }
+  const list=db.records[dept]||[];
+  const tNorm=norm(teacher);
+  const sNorm=norm(school);
+  const gNorm=norm(fixGrade(grade));
+  const subNorms=new Set(subs.map(x=>norm(x)));
+
+  for(const r of list){
+    if(ignoreId&&String(r.id)===String(ignoreId))continue;
+    if(norm(r.school)!==sNorm||norm(r.teacher)!==tNorm||norm(fixGrade(r.grade))!==gNorm)continue;
+    const existingSubs=parseSubs(r).map(x=>norm(x));
+    const sharedSub=[...subNorms].find(x=>existingSubs.includes(x));
+    if(!sharedSub)continue;
+    for(const m of MONTHS){
+      const newVal=Number(months[m.k]||0);
+      const oldVal=Number(r.months?.[m.k]||0);
+      if(newVal>0&&oldVal>0){
+        return `غير مسموح بتسجيل استخدام للمعلم (${teacher}) في نفس المادة ونفس المرحلة الدراسية خلال شهر (${m.l}) لأنه مسجل مسبقاً في نفس الشهر.`;
+      }
+    }
+  }
+  return null;
+}
+
+function setSubs(p,r){const s=parseSubs(r).slice(0,MAX_SUB);[1,2].forEach((i,idx)=>{const el=document.getElementById(p+"Sub"+i);if(el)el.value=s[idx]||""});const el3=document.getElementById(p+"Sub3");if(el3)el3.value=""}
+const pills=r=>parseSubs(r).slice(0,MAX_SUB).map(s=>`<span class="pill" style="background:${subColor(s)}">${esc(s)}</span>`).join(" ")||"-";
 const sortR=list=>[...list].sort((a,b)=>subPrio(a.subject)-subPrio(b.subject)||String(a.teacher).localeCompare(String(b.teacher),"ar"));
 
 function showSec(name){
@@ -522,7 +751,7 @@ function openSchoolWS(name){
   const s=db.schools.find(x=>norm(x.name)===norm(name));
   const allowed=Boolean(s?.canAddTeachers);
   document.getElementById("schoolFormCard").classList.toggle("hidden",!allowed);
-  document.getElementById("schoolPermInfo").textContent=allowed?"✅ صلاحية إضافة وتعديل المعلمين مفعّلة لمدرستك.":"عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو).";
+  document.getElementById("schoolPermInfo").textContent=allowed?"✅ صلاحية إضافة وتعديل المعلمين مفعّلة لمدرستك (حد أقصى مادتان لكل معلم).":"عرض سجلات المدرسة ومتابعة الاستخدام الشهري (سبتمبر - مايو).";
   setSchoolDept(curSDept);
 }
 function logoutSchool(){curSchool="";resetSchoolForm();showSec("pub")}
@@ -533,7 +762,7 @@ function setSchoolDept(d){
 }
 function editSchoolRec(id){
   const r=(db.records[curSDept]||[]).find(x=>x.id===id);if(!r)return;
-  editSId=id;document.getElementById("sTeacher").value=r.teacher;document.getElementById("sGrade").value=r.grade;
+  editSId=id;document.getElementById("sTeacher").value=r.teacher;document.getElementById("sGrade").value=fixGrade(r.grade);
   setSubs("s",r);renderMonthsUI("sMonths","s",r.months);
   document.getElementById("schoolFormTitle").textContent="✏️ تعديل: "+r.teacher;
   document.getElementById("sCancelBtn").classList.remove("hidden");
@@ -544,11 +773,18 @@ function resetSchoolForm(){
   ["sTeacher","sGrade","sSub1","sSub2","sSub3"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});
   document.getElementById("sMsg").innerHTML="";renderMonthsUI("sMonths","s",emptyM());
 }
-function saveSchoolRec(){
+async function saveSchoolRec(){
   const teacher=document.getElementById("sTeacher").value.trim();
   const msg=document.getElementById("sMsg");
   if(!teacher){msg.innerHTML=`<div class="err">اكتب اسم المعلم.</div>`;return}
-  const subs=readSubs("s"),finalSubs=subs.length?subs:["العلوم"],grade=document.getElementById("sGrade").value||"السابع الأساسي",months=readMonths("s");
+  const subs=readSubs("s");
+  if(subs.length>2){msg.innerHTML=`<div class="err">لا يُسمح بإضافة أكثر من مادتين للمعلم في أي مرحلة.</div>`;return}
+  const finalSubs=subs.length?subs:["العلوم"];
+  const grade=fixGrade(document.getElementById("sGrade").value||"السابع الأساسي");
+  const months=readMonths("s");
+  const errMsg=validateTeacherConstraints(curSDept,curSchool,teacher,grade,finalSubs,months,editSId);
+  if(errMsg){msg.innerHTML=`<div class="err">${esc(errMsg)}</div>`;return}
+
   const list=db.records[curSDept]||(db.records[curSDept]=[]);
   if(editSId){
     const i=list.findIndex(x=>x.id===editSId);
@@ -558,7 +794,8 @@ function saveSchoolRec(){
     list.push(normRec({school:curSchool,teacher,subjects:finalSubs,grade,months}));
     msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
   }
-  pushCloud(true);resetSchoolForm();initSelects();renderSchoolTable();renderPublic();
+  resetSchoolForm();initSelects();renderSchoolTable();renderPublic();
+  await pushCloud(false);
 }
 function renderSchoolTable(){
   const list=sortR((db.records[curSDept]||[]).filter(r=>norm(r.school)===norm(curSchool)));
@@ -566,22 +803,24 @@ function renderSchoolTable(){
   const w=document.getElementById("schoolTable");
   if(!list.length){w.innerHTML=`<p style="color:#64748b">لا توجد سجلات.</p>`;return}
   w.innerHTML=`<table><thead><tr><th>#</th><th>المعلم</th><th>المواد</th><th>الصف</th>${MONTHS.map(m=>`<th>${m.l}</th>`).join("")}<th>المجموع</th>${allowed?"<th>تعديل</th>":""}</tr></thead><tbody>`+
-    list.map((r,i)=>`<tr style="background:${subColor(r.subject)}"><td>${i+1}</td><td><b>${esc(r.teacher)}</b></td><td>${pills(r)}</td><td>${esc(r.grade)}</td>${MONTHS.map(m=>`<td>${r.months[m.k]||0}</td>`).join("")}<td><b>${r.total}</b></td>${allowed?`<td><button type="button" class="b-amber" style="width:auto;margin:0;padding:4px 8px" onclick="editSchoolRec('${esc(r.id)}')">✏️ تعديل</button></td>`:""}</tr>`).join("")+`</tbody></table>`;
+    list.map((r,i)=>`<tr style="background:${subColor(r.subject)}"><td>${i+1}</td><td><b>${esc(r.teacher)}</b></td><td>${pills(r)}</td><td>${esc(fixGrade(r.grade))}</td>${MONTHS.map(m=>`<td>${r.months[m.k]||0}</td>`).join("")}<td><b>${r.total}</b></td>${allowed?`<td><button type="button" class="b-amber" style="width:auto;margin:0;padding:4px 8px" onclick="editSchoolRec('${esc(r.id)}')">✏️ تعديل</button></td>`:""}</tr>`).join("")+`</tbody></table>`;
 }
 
-function addSchool(){
+async function addSchool(){
   const inp=document.getElementById("newSchoolInp"),name=fixSchool(inp.value);if(!name)return;
   if(db.schools.some(s=>norm(s.name)===norm(name))){alert("المدرسة موجودة مسبقاً.");return}
   const pass=String(Math.floor(1000+Math.random()*9000));
   db.schools.push({name,pass,canAddTeachers:false});
-  pushCloud(true);inp.value="";initSelects();renderAdmin();renderPublic();renderPerms();
+  inp.value="";initSelects();renderAdmin();renderPublic();renderPerms();
+  await pushCloud(false);
   alert(`تمت إضافة (${name}) • كلمة السر: ${pass}`);
 }
 function loadPassVal(){const s=db.schools.find(x=>x.name===document.getElementById("passSchoolSel")?.value);const i=document.getElementById("passSchoolInp");if(i)i.value=s?s.pass:""}
-function savePassVal(){
+async function savePassVal(){
   const name=document.getElementById("passSchoolSel").value,pw=document.getElementById("passSchoolInp").value.trim();
   const s=db.schools.find(x=>x.name===name);if(!s||!pw)return;
-  s.pass=pw;pushCloud(true);document.getElementById("passMsg").innerHTML=`<div class="ok">تم حفظ كلمة السر.</div>`;
+  s.pass=pw;document.getElementById("passMsg").innerHTML=`<div class="ok">تم حفظ كلمة السر.</div>`;
+  await pushCloud(false);
 }
 function renderPerms(){
   const w=document.getElementById("permsList");if(!w)return;
@@ -590,7 +829,7 @@ function renderPerms(){
     <button type="button" class="${s.canAddTeachers?"b-red":"b-teal"}" style="width:auto;margin:0;padding:5px 12px" onclick="togglePerm('${esc(s.name)}')">${s.canAddTeachers?"تعطيل":"السماح"}</button>
   </div>`).join("");
 }
-function togglePerm(name){const s=db.schools.find(x=>x.name===name);if(!s)return;s.canAddTeachers=!s.canAddTeachers;pushCloud(true);renderPerms();if(norm(curSchool)===norm(name))openSchoolWS(name)}
+async function togglePerm(name){const s=db.schools.find(x=>x.name===name);if(!s)return;s.canAddTeachers=!s.canAddTeachers;renderPerms();if(norm(curSchool)===norm(name))openSchoolWS(name);await pushCloud(false)}
 
 function setAdminDept(d){curADept=d;["wasail","sources","lab"].forEach(k=>document.getElementById("aTab-"+k)?.classList.toggle("active",k===d));resetAdminForm();renderAdminTable()}
 function renderAdmin(){initSelects();renderMonthsUI("aMonths","a",emptyM());renderAdminTable()}
@@ -598,7 +837,7 @@ function editAdminRec(d,id){
   if(curADept!==d)setAdminDept(d);
   const r=(db.records[d]||[]).find(x=>x.id===id);if(!r)return;
   editAId=id;initSelects();
-  document.getElementById("aSchool").value=r.school;document.getElementById("aTeacher").value=r.teacher;document.getElementById("aGrade").value=r.grade;
+  document.getElementById("aSchool").value=r.school;document.getElementById("aTeacher").value=r.teacher;document.getElementById("aGrade").value=fixGrade(r.grade);
   setSubs("a",r);renderMonthsUI("aMonths","a",r.months);
   document.getElementById("aFormTitle").textContent="✏️ تعديل سجل: "+r.teacher;
   document.getElementById("aCancelBtn").classList.remove("hidden");
@@ -611,10 +850,17 @@ function resetAdminForm(){
   ["aTeacher","aGrade","aSub1","aSub2","aSub3"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});
   document.getElementById("aMsg").innerHTML="";renderMonthsUI("aMonths","a",emptyM());
 }
-function saveAdminRec(){
+async function saveAdminRec(){
   const school=fixSchool(document.getElementById("aSchool").value)||"مدرسة بازرعة",teacher=document.getElementById("aTeacher").value.trim(),msg=document.getElementById("aMsg");
   if(!teacher){msg.innerHTML=`<div class="err">اكتب اسم المعلم.</div>`;return}
-  const subs=readSubs("a"),finalSubs=subs.length?subs:["العلوم"],grade=document.getElementById("aGrade").value||"السابع الأساسي",months=readMonths("a");
+  const subs=readSubs("a");
+  if(subs.length>2){msg.innerHTML=`<div class="err">لا يُسمح بإضافة أكثر من مادتين للمعلم في أي مرحلة.</div>`;return}
+  const finalSubs=subs.length?subs:["العلوم"];
+  const grade=fixGrade(document.getElementById("aGrade").value||"السابع الأساسي");
+  const months=readMonths("a");
+  const errMsg=validateTeacherConstraints(curADept,school,teacher,grade,finalSubs,months,editAId);
+  if(errMsg){msg.innerHTML=`<div class="err">${esc(errMsg)}</div>`;return}
+
   const list=db.records[curADept]||(db.records[curADept]=[]);
   if(editAId){
     const i=list.findIndex(x=>x.id===editAId);
@@ -624,12 +870,15 @@ function saveAdminRec(){
     list.push(normRec({school,teacher,subjects:finalSubs,grade,months}));
     msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
   }
-  pushCloud(true);resetAdminForm();initSelects();renderAdminTable();renderPublic();if(!document.getElementById("chartsBox")?.classList.contains("hidden"))renderCharts();
+  resetAdminForm();initSelects();renderAdminTable();renderPublic();
+  if(!document.getElementById("chartsBox")?.classList.contains("hidden"))renderCharts();
+  await pushCloud(false);
 }
-function delAdminRec(d,id){
+async function delAdminRec(d,id){
   if(!confirm("حذف هذا السجل نهائياً؟"))return;
   db.records[d]=(db.records[d]||[]).filter(x=>x.id!==id);
-  pushCloud(true);if(editAId===id)resetAdminForm();initSelects();renderAdminTable();renderPublic();
+  if(editAId===id)resetAdminForm();initSelects();renderAdminTable();renderPublic();
+  await pushCloud(false);
 }
 function renderAdminTable(){
   const list=db.records[curADept]||[],w=document.getElementById("adminTable");
@@ -640,13 +889,13 @@ function renderAdminTable(){
       <div class="info">🏫 ${esc(s.name)} (${DEPTS[curADept]}) — المعلمون: ${rows.length} • الإجمالي: ${sumAll}</div>`+
       (!rows.length?`<p style="color:#64748b;margin:0">لا يوجد معلمون في هذا القسم.</p>`:
       `<table><thead><tr><th>#</th><th>المعلم</th><th>المواد</th><th>الصف</th>${MONTHS.map(m=>`<th>${m.l}</th>`).join("")}<th>المجموع</th><th>إجراء</th></tr></thead><tbody>`+
-      rows.map((r,i)=>`<tr style="background:${subColor(r.subject)}"><td>${i+1}</td><td><b>${esc(r.teacher)}</b></td><td>${pills(r)}</td><td>${esc(r.grade)}</td>${MONTHS.map(m=>`<td>${r.months[m.k]||0}</td>`).join("")}<td><b>${r.total}</b></td><td style="white-space:nowrap"><button type="button" class="b-amber" style="width:auto;margin:0 2px;padding:4px 8px" onclick="editAdminRec('${curADept}','${esc(r.id)}')">✏️ تعديل</button><button type="button" class="b-red" style="width:auto;margin:0 2px;padding:4px 8px" onclick="delAdminRec('${curADept}','${esc(r.id)}')">حذف</button></td></tr>`).join("")+`</tbody></table>`)+`</div>`;
+      rows.map((r,i)=>`<tr style="background:${subColor(r.subject)}"><td>${i+1}</td><td><b>${esc(r.teacher)}</b></td><td>${pills(r)}</td><td>${esc(fixGrade(r.grade))}</td>${MONTHS.map(m=>`<td>${r.months[m.k]||0}</td>`).join("")}<td><b>${r.total}</b></td><td style="white-space:nowrap"><button type="button" class="b-amber" style="width:auto;margin:0 2px;padding:4px 8px" onclick="editAdminRec('${curADept}','${esc(r.id)}')">✏️ تعديل</button><button type="button" class="b-red" style="width:auto;margin:0 2px;padding:4px 8px" onclick="delAdminRec('${curADept}','${esc(r.id)}')">حذف</button></td></tr>`).join("")+`</tbody></table>`)+`</div>`;
   }).join("");
 }
 
 function getPubRows(){
   const g=document.getElementById("pubGrade")?.value||"ALL",sch=document.getElementById("pubSchool")?.value||"ALL",sub=document.getElementById("pubSubject")?.value||"ALL",m=document.getElementById("pubMonth")?.value||"ALL",q=norm(document.getElementById("pubSearch")?.value||"");
-  const match=r=>!isArt(r.subject)&&(g==="ALL"||norm(r.grade)===norm(g))&&(sub==="ALL"||parseSubs(r).some(x=>norm(x)===norm(sub)))&&(!q||norm(r.teacher).includes(q));
+  const match=r=>!isArt(r.subject)&&(g==="ALL"||norm(fixGrade(r.grade))===norm(g))&&(sub==="ALL"||parseSubs(r).some(x=>norm(x)===norm(sub)))&&(!q||norm(r.teacher).includes(q));
   const mVal=r=>m==="ALL"?r.total:Number(r.months[m]||0);
   return db.schools.filter(s=>sch==="ALL"||norm(s.name)===norm(sch)).map(s=>{
     const w=(db.records.wasail||[]).filter(r=>norm(r.school)===norm(s.name)&&match(r)).reduce((a,r)=>a+mVal(r),0);
@@ -680,7 +929,7 @@ function renderCharts(){
   const grand=rows.reduce((a,r)=>a+r.tot,0);
   document.getElementById("chartsSummary").innerHTML=`إجمالي الاستخدام العام: <b>${grand}</b>`;
   if(typeof Chart!=="undefined"){
-    const labels=rows.map(r=>r.school),vals=rows.map(r=>r.tot),pal=["#1e3a8a","#0f766e","#d97706","#4f46e5","#be185d"];
+    const labels=rows.map(r=>r.school),vals=rows.map(r=>r.tot),pal=["#1e3a8a","#0f766e","#d97706","#4f46e5","#be185d","#0284c7","#65a30d"];
     if(barChart)barChart.destroy();
     barChart=new Chart(document.getElementById("barChart"),{type:"bar",data:{labels,datasets:[{label:"الإجمالي",data:vals,backgroundColor:pal}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
     if(pieChart)pieChart.destroy();
@@ -706,8 +955,8 @@ function exportDeptWord(){
     list.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.school)}</td><td>${esc(r.teacher)}</td><td>${esc(r.subject)}</td><td>${esc(r.grade)}</td><td><b>${r.total}</b></td></tr>`).join("")+`</tbody></table>`);
 }
 
-function renderAll(){initSelects();renderPublic();if(!document.getElementById("sec-admin")?.classList.contains("hidden"))renderAdminTable();if(!document.getElementById("sec-school")?.classList.contains("hidden"))renderSchoolTable()}
-window.addEventListener("DOMContentLoaded",()=>{renderAll();syncCloud(false);setInterval(()=>{if(!document.hidden)syncCloud(false)},25000)});
+function renderAll(){updateDualCalendar();initSelects();renderPublic();if(!document.getElementById("sec-admin")?.classList.contains("hidden"))renderAdminTable();if(!document.getElementById("sec-school")?.classList.contains("hidden"))renderSchoolTable()}
+window.addEventListener("DOMContentLoaded",()=>{updateDualCalendar();renderAll();syncCloud(false);setInterval(()=>{updateDualCalendar();if(!document.hidden)syncCloud(false)},25000)});
 </script>
 </body>
 </html>
