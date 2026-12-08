@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>منظومة الوسائل والمصادر والمختبر - تربية صيرة</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
   <style>
     *{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
     body{margin:0;padding:14px;background:#f4f6f9;color:#1f2937}
@@ -226,11 +228,44 @@
 </div>
 <script>
 const DB_URL="https://wasail-sira-2026-default-rtdb.firebaseio.com",ADMIN_PW="20252026",QUOTA=32,MAX_SUB=2,LS_KEY="sira_v2_db",PEND_KEY="sira_v2_pend";
+const AUTH_EMAIL="cojee2829@gmail.com",AUTH_PW="Super&9270268911#";
+const FIREBASE_CFG={
+  apiKey:"",
+  authDomain:"wasail-sira-2026.firebaseapp.com",
+  databaseURL:DB_URL,
+  projectId:"wasail-sira-2026"
+};
 const MONTHS=[{k:"sep",l:"سبتمبر"},{k:"oct",l:"أكتوبر"},{k:"nov",l:"نوفمبر"},{k:"dec",l:"ديسمبر"},{k:"jan",l:"يناير"},{k:"feb",l:"فبراير"},{k:"mar",l:"مارس"},{k:"apr",l:"أبريل"},{k:"may",l:"مايو"}];
 const GRADES=["الأول الأساسي","الثاني الأساسي","الثالث الأساسي","الرابع الأساسي","الخامس الأساسي","السادس الأساسي","السابع الأساسي","الثامن الأساسي","التاسع الأساسي","الأول الثانوي","الثاني الثانوي","الثالث الثانوي"];
 const SUBJECTS=["القرآن الكريم","التربية الإسلامية","اللغة العربية","الرياضيات","العلوم","الاجتماعيات","اللغة الإنجليزية","الحاسوب","التربية البدنية","الفيزياء","الكيمياء","الأحياء","الجغرافيا","التاريخ","علم النفس","الفلسفة","المنطق","اللغة الفرنسية","الاجتماع والاقتصاد","الوطنية","علم الاجتماع","علم نفس","فلسفة ومنطق","اقتصاد","مجتمع","ألماني"];
 const SUB_COLORS={"القرآن الكريم":"#dcfce7","التربية الإسلامية":"#fef9c3","اللغة العربية":"#e0f2fe","الرياضيات":"#fce7f3","العلوم":"#ede9fe","الاجتماعيات":"#ffedd5","اللغة الإنجليزية":"#ccfbf1","الحاسوب":"#e0e7ff","التربية البدنية":"#fef3c7"};
 const DEPTS={wasail:"الوسائل التعليمية",sources:"مصادر التعلم",lab:"المختبر المدرسي"};
+
+let _authToken="",_tokenExp=0,_authInitDone=false;
+async function ensureFirebaseAuth(){
+  if(_authToken&&Date.now()<_tokenExp)return _authToken;
+  if(!AUTH_PW)return "";
+  try{
+    if(typeof firebase!=="undefined"&&FIREBASE_CFG.apiKey){
+      if(!_authInitDone){
+        if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CFG);
+        _authInitDone=true;
+      }
+      const userCred=await firebase.auth().signInWithEmailAndPassword(AUTH_EMAIL,AUTH_PW);
+      const tok=await userCred.user.getIdToken(true);
+      if(tok){
+        _authToken=tok;
+        _tokenExp=Date.now()+50*60*1000;
+        return _authToken;
+      }
+    }
+  }catch(e){}
+  return _authToken||"";
+}
+function withAuthUrl(url){
+  if(!_authToken)return url;
+  return url+(url.includes("?")?"&":"?")+"auth="+encodeURIComponent(_authToken);
+}
 
 function updateDualCalendar(){
   const el=document.getElementById("calendarBar");
@@ -429,7 +464,6 @@ function seedWasail(){
   ];
   return rows.map((r,i)=>normRec({id:"seed_tb_"+(i+1),school:r[0],teacher:r[1],subjects:r[2],grade:r[3],months:emptyM()}));
 }
-
 function defDb(){
   return{
     schools:[
@@ -548,10 +582,11 @@ async function syncCloud(alertUser=false){
   isSyncing=true;
   try{
     if(alertUser)setBadge("⏳ مزامنة...");
+    await ensureFirebaseAuth();
     if(hasPend()){
       await pushCloud(true);
     }
-    const r=await fetch(`${DB_URL}/siraSystem.json?t=${Date.now()}`,{cache:"no-store"});
+    const r=await fetch(withAuthUrl(`${DB_URL}/siraSystem.json?t=${Date.now()}`),{cache:"no-store"});
     if(!r.ok)throw 0;
     const data=await r.json();
     if(!hasPend()&&data){
@@ -576,7 +611,8 @@ async function pushCloud(silent=true){
   saveLocal();
   if(!silent)setBadge("⚡ جاري الحفظ...");
   try{
-    const r=await fetch(`${DB_URL}/siraSystem.json`,{
+    await ensureFirebaseAuth();
+    const r=await fetch(withAuthUrl(`${DB_URL}/siraSystem.json`),{
       method:"PUT",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify(db),
@@ -678,7 +714,7 @@ function showSec(name){
 function toggleBox(id,fn){const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden");if(!el.classList.contains("hidden")&&fn)fn()}
 
 function openAdminLogin(){document.getElementById("adminPass").value="";document.getElementById("adminErr").classList.add("hidden");showSec("adminLogin")}
-function loginAdmin(){if(document.getElementById("adminPass").value.trim()===ADMIN_PW){resetAdminForm();showSec("admin");renderAdmin()}else document.getElementById("adminErr").classList.remove("hidden")}
+async function loginAdmin(){if(document.getElementById("adminPass").value.trim()===ADMIN_PW){resetAdminForm();showSec("admin");renderAdmin();await ensureFirebaseAuth()}else document.getElementById("adminErr").classList.remove("hidden")}
 function logoutAdmin(){resetAdminForm();showSec("pub")}
 
 function openSchoolPortal(pre=""){
