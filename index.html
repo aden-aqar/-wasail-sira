@@ -88,6 +88,7 @@
     </div>
     <div id="pubTable"></div>
   </div>
+
   <div id="sec-admin-login" class="modal hidden">
     <h2 style="margin:0 0 12px;color:#1e3a8a;text-align:center">دخول الأدمن</h2>
     <label>كلمة المرور</label>
@@ -150,7 +151,6 @@
       <div id="schoolTable"></div>
     </div>
   </div>
-
   <div id="sec-admin" class="hidden">
     <div class="card">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
@@ -380,7 +380,8 @@ function normRec(r,fb="مدرسة بازرعة"){
     teacher:String(r?.teacher||"").trim(),
     subjects,subject:subjects.length?subjects.join("، "):"العلوم",
     grade:fixGrade(r?.grade||"السابع الأساسي"),
-    months,total
+    months,total,
+    updatedAt:Number(r?.updatedAt||Date.now())
   };
 }
 
@@ -482,7 +483,7 @@ function seedWasail(){
     [b,"ليلى أحمد محمد",["القرآن الكريم"],"ثالث"],
     [b,"وداد أحمد",["التربية الإسلامية"],"سادس"]
   ];
-  return rows.map((r,i)=>normRec({id:"seed_tb_"+(i+1),school:r[0],teacher:r[1],subjects:r[2],grade:r[3],months:emptyM()}));
+  return rows.map((r,i)=>normRec({id:"seed_tb_"+(i+1),school:r[0],teacher:r[1],subjects:r[2],grade:r[3],months:emptyM(),updatedAt:0}));
 }
 function defDb(){
   return{
@@ -495,21 +496,93 @@ function defDb(){
   };
 }
 
-function mergeSeed(d){
-  const base=defDb();
-  if(!d||typeof d!=="object")return base;
-  const schools=Array.isArray(d.schools)&&d.schools.length?d.schools.map(s=>typeof s==="string"?{name:fixSchool(s),pass:"1234",canAddTeachers:false}:{name:fixSchool(s.name),pass:String(s.pass||"1234"),canAddTeachers:Boolean(s.canAddTeachers)}).filter(s=>s.name):base.schools;
-  base.schools.forEach(ds=>{if(!schools.some(x=>norm(x.name)===norm(ds.name)))schools.push({...ds})});
-  const toArr=x=>Array.isArray(x)?x.map(r=>normRec(r)):x&&typeof x==="object"?Object.entries(x).map(([k,v])=>normRec({id:v.id||k,...v})):[];
-  const records={wasail:toArr(d.records?.wasail||d.wasail),sources:toArr(d.records?.sources||d.sources),lab:toArr(d.records?.lab||d.lab)};
-  seedWasail().forEach(sr=>{
-    if(!records.wasail.some(r=>norm(r.school)===norm(sr.school)&&norm(r.teacher)===norm(sr.teacher)))records.wasail.push(sr);
-  });
-  return{schools,records};
+function mergeRecordLists(localArr,remoteArr){
+  const merged=new Map();
+  const putRec=rec=>{
+    const r=normRec(rec);
+    const key=String(r.id||`${norm(r.school)}_${norm(r.teacher)}_${norm(fixGrade(r.grade))}`);
+    if(!merged.has(key)){
+      merged.set(key,r);
+      return;
+    }
+    const prev=merged.get(key);
+    const prevHasData=prev.total>0||MONTHS.some(m=>Number(prev.months?.[m.k]||0)>0);
+    const nextHasData=r.total>0||MONTHS.some(m=>Number(r.months?.[m.k]||0)>0);
+    if(nextHasData&&!prevHasData){
+      merged.set(key,{...r,updatedAt:Math.max(prev.updatedAt||0,r.updatedAt||0)});
+    }else if(prevHasData&&!nextHasData){
+      merged.set(key,{...prev,updatedAt:Math.max(prev.updatedAt||0,r.updatedAt||0)});
+    }else if((r.updatedAt||0)>(prev.updatedAt||0)){
+      merged.set(key,r);
+    }
+  };
+  (Array.isArray(remoteArr)?remoteArr:[]).forEach(putRec);
+  (Array.isArray(localArr)?localArr:[]).forEach(putRec);
+  return [...merged.values()];
 }
 
-function loadLocal(){try{const raw=localStorage.getItem(LS_KEY);return raw?mergeSeed(JSON.parse(raw)):null}catch(e){return null}}
-function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(db));localStorage.setItem(PEND_KEY,"1")}catch(e){}}
+function mergeSeed(d,localFallback=null){
+  const base=defDb();
+  const srcObj=(d&&typeof d==="object")?d:{};
+  const locObj=(localFallback&&typeof localFallback==="object")?localFallback:{};
+
+  const schoolMap=new Map();
+  base.schools.forEach(s=>schoolMap.set(norm(s.name),{...s}));
+
+  const addSchools=arr=>{
+    if(!Array.isArray(arr))return;
+    arr.forEach(s=>{
+      if(typeof s==="string"){
+        const n=fixSchool(s);
+        if(n&&!schoolMap.has(norm(n)))schoolMap.set(norm(n),{name:n,pass:"1234",canAddTeachers:false});
+      }else if(s&&typeof s==="object"){
+        const n=fixSchool(s.name);
+        if(!n)return;
+        const k=norm(n);
+        const existing=schoolMap.get(k);
+        schoolMap.set(k,{
+          name:n,
+          pass:String(s.pass||existing?.pass||"1234"),
+          canAddTeachers:typeof s.canAddTeachers==="boolean"?s.canAddTeachers:Boolean(existing?.canAddTeachers)
+        });
+      }
+    });
+  };
+  addSchools(srcObj.schools);
+  addSchools(locObj.schools);
+
+  const toArr=x=>Array.isArray(x)?x:x&&typeof x==="object"?Object.entries(x).map(([k,v])=>({id:v?.id||k,...v})):[];
+
+  const records={
+    wasail:mergeRecordLists(
+      mergeRecordLists(seedWasail(),toArr(locObj.records?.wasail||locObj.wasail)),
+      toArr(srcObj.records?.wasail||srcObj.wasail)
+    ),
+    sources:mergeRecordLists(
+      toArr(locObj.records?.sources||locObj.sources),
+      toArr(srcObj.records?.sources||srcObj.sources)
+    ),
+    lab:mergeRecordLists(
+      toArr(locObj.records?.lab||locObj.lab),
+      toArr(srcObj.records?.lab||srcObj.lab)
+    )
+  };
+
+  return{schools:[...schoolMap.values()],records};
+}
+
+function loadLocal(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    return raw?mergeSeed(JSON.parse(raw)):null;
+  }catch(e){return null}
+}
+function saveLocal(){
+  try{
+    localStorage.setItem(LS_KEY,JSON.stringify(db));
+    localStorage.setItem(PEND_KEY,"1");
+  }catch(e){}
+}
 function clearPend(){try{localStorage.removeItem(PEND_KEY)}catch(e){}}
 function hasPend(){try{return localStorage.getItem(PEND_KEY)==="1"}catch(e){return false}}
 
@@ -603,16 +676,16 @@ async function syncCloud(alertUser=false){
   try{
     if(alertUser)setBadge("⏳ مزامنة...");
     await ensureFirebaseAuth();
-    if(hasPend()){
-      await pushCloud(true);
-    }
     const r=await fetch(withAuthUrl(`${DB_URL}/siraSystem.json?t=${Date.now()}`),{cache:"no-store"});
     if(!r.ok)throw 0;
     const data=await r.json();
-    if(!hasPend()&&data){
-      db=mergeSeed(data);
+    if(data&&typeof data==="object"){
+      db=mergeSeed(data,db);
       try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}
-    }else if(!data){
+      if(hasPend()){
+        await pushCloud(true);
+      }
+    }else{
       await pushCloud(true);
     }
     setBadge("☁️ متصل بـ Firebase • متزامن");
@@ -800,10 +873,11 @@ async function saveSchoolRec(){
 
   const list=db.records[curSDept]||(db.records[curSDept]=[]);
   let savedId=null;
+  const nowTs=Date.now();
   if(editSId){
     const i=list.findIndex(x=>String(x.id)===String(editSId));
     if(i>-1){
-      const updated=normRec({id:list[i].id,school:curSchool,teacher,subjects:finalSubs,grade,months:enteredMonths});
+      const updated=normRec({id:list[i].id,school:curSchool,teacher,subjects:finalSubs,grade,months:enteredMonths,updatedAt:nowTs});
       list.splice(i,1);
       list.unshift(updated);
       savedId=updated.id;
@@ -815,13 +889,13 @@ async function saveSchoolRec(){
       const existing=list[existingIdx];
       const combinedSubs=[...new Set([...parseSubs(existing),...finalSubs])].slice(0,MAX_SUB).sort((a,b)=>subPrio(a)-subPrio(b));
       const mergedMonths=mergeMonthsOnAdd(existing.months,enteredMonths);
-      const updated=normRec({id:existing.id,school:curSchool,teacher,subjects:combinedSubs.length?combinedSubs:finalSubs,grade,months:mergedMonths});
+      const updated=normRec({id:existing.id,school:curSchool,teacher,subjects:combinedSubs.length?combinedSubs:finalSubs,grade,months:mergedMonths,updatedAt:nowTs});
       list.splice(existingIdx,1);
       list.unshift(updated);
       savedId=updated.id;
       msg.innerHTML=`<div class="ok">تمت إضافة استخدام الأشهر الجديدة بجانب الأشهر السابقة وحفظ السجل.</div>`;
     }else{
-      const created=normRec({school:curSchool,teacher,subjects:finalSubs,grade,months:enteredMonths});
+      const created=normRec({school:curSchool,teacher,subjects:finalSubs,grade,months:enteredMonths,updatedAt:nowTs});
       list.unshift(created);
       savedId=created.id;
       msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
@@ -839,7 +913,6 @@ function renderSchoolTable(){
   w.innerHTML=`<table><thead><tr><th>#</th><th>المعلم</th><th>المواد</th><th>الصف</th>${MONTHS.map(m=>`<th>${m.l}</th>`).join("")}<th>المجموع</th>${allowed?"<th>تعديل</th>":""}</tr></thead><tbody>`+
     list.map((r,i)=>`<tr style="background:${subColor(r.subject)}"><td>${i+1}</td><td><b>${esc(r.teacher)}</b></td><td>${pills(r)}</td><td>${esc(fixGrade(r.grade))}</td>${MONTHS.map(m=>`<td>${r.months[m.k]||0}</td>`).join("")}<td><b>${r.total}</b></td>${allowed?`<td><button type="button" class="b-amber" style="width:auto;margin:0;padding:4px 8px" onclick="editSchoolRec('${esc(r.id)}')">✏️ تعديل</button></td>`:""}</tr>`).join("")+`</tbody></table>`;
 }
-
 async function addSchool(){
   const inp=document.getElementById("newSchoolInp"),name=fixSchool(inp.value);if(!name)return;
   if(db.schools.some(s=>norm(s.name)===norm(name))){alert("المدرسة موجودة مسبقاً.");return}
@@ -899,10 +972,11 @@ async function saveAdminRec(){
 
   const list=db.records[curADept]||(db.records[curADept]=[]);
   let savedId=null;
+  const nowTs=Date.now();
   if(editAId){
     const i=list.findIndex(x=>String(x.id)===String(editAId));
     if(i>-1){
-      const updated=normRec({id:list[i].id,school,teacher,subjects:finalSubs,grade,months:enteredMonths});
+      const updated=normRec({id:list[i].id,school,teacher,subjects:finalSubs,grade,months:enteredMonths,updatedAt:nowTs});
       list.splice(i,1);
       list.unshift(updated);
       savedId=updated.id;
@@ -914,13 +988,13 @@ async function saveAdminRec(){
       const existing=list[existingIdx];
       const combinedSubs=[...new Set([...parseSubs(existing),...finalSubs])].slice(0,MAX_SUB).sort((a,b)=>subPrio(a)-subPrio(b));
       const mergedMonths=mergeMonthsOnAdd(existing.months,enteredMonths);
-      const updated=normRec({id:existing.id,school,teacher,subjects:combinedSubs.length?combinedSubs:finalSubs,grade,months:mergedMonths});
+      const updated=normRec({id:existing.id,school,teacher,subjects:combinedSubs.length?combinedSubs:finalSubs,grade,months:mergedMonths,updatedAt:nowTs});
       list.splice(existingIdx,1);
       list.unshift(updated);
       savedId=updated.id;
       msg.innerHTML=`<div class="ok">تمت إضافة استخدام الأشهر الجديدة بجانب الأشهر السابقة وحفظ السجل.</div>`;
     }else{
-      const created=normRec({school,teacher,subjects:finalSubs,grade,months:enteredMonths});
+      const created=normRec({school,teacher,subjects:finalSubs,grade,months:enteredMonths,updatedAt:nowTs});
       list.unshift(created);
       savedId=created.id;
       msg.innerHTML=`<div class="ok">تمت الإضافة والحفظ.</div>`;
