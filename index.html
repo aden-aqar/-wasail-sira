@@ -91,8 +91,10 @@
 
   <div id="sec-admin-login" class="modal hidden">
     <h2 style="margin:0 0 12px;color:#1e3a8a;text-align:center">دخول الأدمن</h2>
-    <label>كلمة المرور</label>
-    <input type="password" id="adminPass" placeholder="أدخل كلمة المرور">
+    <label>كلمة مرور الأدمن</label>
+    <input type="password" id="adminPass" placeholder="أدخل كلمة مرور الأدمن">
+    <label>كلمة مرور حساب Firebase (cojee2829@gmail.com)</label>
+    <input type="password" id="fbAuthPass" placeholder="أدخل كلمة مرور حساب Firebase للمزامنة">
     <div id="adminErr" class="err hidden">كلمة المرور غير صحيحة</div>
     <button type="button" class="b-blue" onclick="loginAdmin()">دخول</button>
     <button type="button" class="b-teal" onclick="showSec('pub')">رجوع</button>
@@ -229,8 +231,9 @@
 <script>
 const DB_URL="https://wasail-sira-2026-default-rtdb.firebaseio.com",ADMIN_PW="20252026",QUOTA=32,MAX_SUB=2,LS_KEY="sira_v2_db",PEND_KEY="sira_v2_pend",SESSION_AUTH_KEY="sira_auth_session";
 const AUTH_EMAIL="cojee2829@gmail.com";
+const EXPECTED_UID="yAPisfwT3hM7GjeNfvSXazyItn02";
 const FIREBASE_CFG={
-  apiKey:"",
+  apiKey:"AIzaSyC8i4f3M4DOrRCo81btgj4zJwhI",
   authDomain:"wasail-sira-2026.firebaseapp.com",
   databaseURL:DB_URL,
   projectId:"wasail-sira-2026"
@@ -241,7 +244,7 @@ const SUBJECTS=["القرآن الكريم","التربية الإسلامية",
 const SUB_COLORS={"القرآن الكريم":"#dcfce7","التربية الإسلامية":"#fef9c3","اللغة العربية":"#e0f2fe","الرياضيات":"#fce7f3","العلوم":"#ede9fe","الاجتماعيات":"#ffedd5","اللغة الإنجليزية":"#ccfbf1","الحاسوب":"#e0e7ff","التربية البدنية":"#fef3c7"};
 const DEPTS={wasail:"الوسائل التعليمية",sources:"مصادر التعلم",lab:"المختبر المدرسي"};
 
-let _authToken="",_tokenExp=0,_authInitDone=false;
+let _authToken="",_tokenExp=0,_authInitDone=false,_cloudReadOk=false;
 function loadSessionAuth(){
   try{
     const raw=sessionStorage.getItem(SESSION_AUTH_KEY);
@@ -271,6 +274,10 @@ async function ensureFirebaseAuth(secretPw=""){
         _authInitDone=true;
       }
       const userCred=await firebase.auth().signInWithEmailAndPassword(AUTH_EMAIL,secretPw);
+      const uid=userCred?.user?.uid||"";
+      if(EXPECTED_UID&&uid&&uid!==EXPECTED_UID){
+        return "";
+      }
       const tok=await userCred.user.getIdToken(true);
       if(tok){
         const exp=Date.now()+50*60*1000;
@@ -677,8 +684,9 @@ async function syncCloud(alertUser=false){
     if(alertUser)setBadge("⏳ مزامنة...");
     await ensureFirebaseAuth();
     const r=await fetch(withAuthUrl(`${DB_URL}/siraSystem.json?t=${Date.now()}`),{cache:"no-store"});
-    if(!r.ok)throw 0;
+    if(!r.ok)throw new Error("AUTH_OR_NET");
     const data=await r.json();
+    _cloudReadOk=true;
     if(data&&typeof data==="object"){
       db=mergeSeed(data,db);
       try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}
@@ -692,9 +700,9 @@ async function syncCloud(alertUser=false){
     renderAll();
     if(alertUser)alert("تمت المزامنة بنجاح.");
   }catch(e){
-    setBadge("⚡ وضع محلي + مزامنة تلقائية",true);
+    setBadge("🔒 بانتظار تسجيل دخول Firebase / وضع محلي",true);
     renderAll();
-    if(alertUser)alert("تم عرض البيانات المحلية وستستمر المزامنة تلقائياً.");
+    if(alertUser)alert("تعذرت القراءة السحابية الآن (تحقق من تسجيل دخول حساب Firebase). البيانات المحلية محفوظة ولن تُمسح.");
   }finally{
     isSyncing=false;
   }
@@ -702,16 +710,21 @@ async function syncCloud(alertUser=false){
 
 async function pushCloud(silent=true){
   saveLocal();
+  if(!_cloudReadOk){
+    setBadge("🔒 محفوظ محلياً • يُرفع بعد نجاح القراءة السحابية",true);
+    return;
+  }
   if(!silent)setBadge("⚡ جاري الحفظ...");
   try{
-    await ensureFirebaseAuth();
+    const tok=await ensureFirebaseAuth();
+    if(!tok)throw new Error("NO_TOKEN");
     const r=await fetch(withAuthUrl(`${DB_URL}/siraSystem.json`),{
       method:"PUT",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify(db),
       keepalive:true
     });
-    if(!r.ok)throw 0;
+    if(!r.ok)throw new Error("WRITE_FAIL");
     clearPend();
     try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}
     setBadge("☁️ متصل بـ Firebase • تم الحفظ");
@@ -806,14 +819,27 @@ function showSec(name){
 }
 function toggleBox(id,fn){const el=document.getElementById(id);if(!el)return;el.classList.toggle("hidden");if(!el.classList.contains("hidden")&&fn)fn()}
 
-function openAdminLogin(){document.getElementById("adminPass").value="";document.getElementById("adminErr").classList.add("hidden");showSec("adminLogin")}
+function openAdminLogin(){
+  document.getElementById("adminPass").value="";
+  const fbInp=document.getElementById("fbAuthPass");
+  if(fbInp)fbInp.value="";
+  document.getElementById("adminErr").classList.add("hidden");
+  showSec("adminLogin");
+}
 async function loginAdmin(){
   const val=document.getElementById("adminPass").value.trim();
-  if(val===ADMIN_PW){
-    resetAdminForm();showSec("admin");renderAdmin();
-    await ensureFirebaseAuth(val);
-  }else{
-    document.getElementById("adminErr").classList.remove("hidden");
+  const fbPw=(document.getElementById("fbAuthPass")?.value||"").trim();
+  const errEl=document.getElementById("adminErr");
+  if(val!==ADMIN_PW){
+    errEl.textContent="كلمة مرور الأدمن غير صحيحة";
+    errEl.classList.remove("hidden");
+    return;
+  }
+  errEl.classList.add("hidden");
+  resetAdminForm();showSec("admin");renderAdmin();
+  if(fbPw){
+    await ensureFirebaseAuth(fbPw);
+    await syncCloud(false);
   }
 }
 function logoutAdmin(){clearSessionAuth();resetAdminForm();showSec("pub")}
